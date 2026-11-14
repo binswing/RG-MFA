@@ -1,20 +1,20 @@
-# Định nghĩa chỉ số đánh giá RG-MFA
+# RG-MFA evaluation metric definitions
 
-## Bài toán và quy ước
+## Task and conventions
 
-Phân loại single-label với K = 45 lớp. Mỗi ảnh có đúng một nhãn thật `y_i` và một dự đoán Top-1 `ŷ_i = argmax_k logits[i,k]`. Khi logits bằng nhau, PyTorch chọn chỉ số đầu tiên; không đổi quy tắc giữa các mô hình. Không cần softmax để lấy argmax. Cùng một thứ tự class ID phải được dùng xuyên suốt dataset, checkpoint, evaluation và paper.
+This is single-label classification with K = 45 classes. Each image has exactly one ground-truth label `y_i` and one Top-1 prediction `ŷ_i = argmax_k logits[i,k]`. If logits are tied, PyTorch selects the first index; use the same tie-breaking rule for every model. Softmax is not needed to compute argmax. Class ID order must remain identical across the dataset, checkpoints, evaluation and paper.
 
-Trong JSON/API mọi score nằm trong [0,1]. Trong CSV/paper, các cột `_pct` là phần trăm. Accuracy Drop dùng **điểm phần trăm (pp)**. Ví dụ 90% xuống 80% là giảm 10 pp, không phải giảm tương đối 10%.
+All scores in JSON/API outputs are fractions in [0,1]. CSV/paper columns ending in `_pct` are percentages. Accuracy Drop uses **percentage points (pp)**. For example, a decrease from 90% to 80% is a drop of 10 pp, rather than a relative decrease of 10%.
 
 ## Accuracy
 
-Với N ảnh, `Accuracy = (1/N) Σ_i 1[ŷ_i = y_i]`.
+For N images, `Accuracy = (1/N) Σ_i 1[ŷ_i = y_i]`.
 
-Cao hơn tốt hơn. Đây là tỷ lệ dự đoán đúng trên toàn tập, không lấy trung bình các batch có kích thước khác nhau. Accuracy dễ hiểu nhưng có thể che khuất lớp khó/lớp hiếm và không đo độ tin cậy xác suất hay calibration.
+Higher is better. Accuracy is the fraction of correct predictions over the entire evaluation set; do not average batch accuracies when batch sizes differ. It is easy to interpret but can hide poor performance on difficult or rare classes and does not measure probability calibration.
 
-## Confusion matrix và Macro-F1
+## Confusion matrix and Macro-F1
 
-`C[a,b]` đếm số ảnh nhãn thật a được dự đoán thành b. Hàng là nhãn thật; cột là nhãn dự đoán. Với lớp k:
+`C[a,b]` counts images with true class a predicted as class b. Rows represent ground truth; columns represent predictions. For class k:
 
 ```text
 TP_k = C[k,k]
@@ -27,11 +27,11 @@ Macro-F1    = (1/45) sum_(k=0..44) F1_k
 support_k   = sum_b C[k,b]
 ```
 
-Mẫu số bằng 0 thì chỉ số tương ứng bằng 0 (`zero_division=0`). **Luôn trung bình trên đủ 45 lớp**, kể cả lớp không xuất hiện trong một smoke subset. Không tính `F1(mean precision, mean recall)` và không dùng weighted-F1 thay Macro-F1. Tập đánh giá thật dự kiến có 140 ảnh/lớp; nếu audit xác nhận một split khác, ghi rõ và đăng ký lại protocol trước test.
+If a denominator is zero, the corresponding metric is zero (`zero_division=0`). **Always average over all 45 classes**, including classes absent from a smoke subset. Do not compute `F1(mean precision, mean recall)` or substitute weighted-F1 for Macro-F1. The planned full evaluation split has 140 images per class; if the audit establishes a different split, document it and update the registered protocol before testing.
 
-Macro-F1 cao hơn tốt hơn; mỗi lớp có trọng số như nhau nên phản ánh lớp khó rõ hơn Accuracy. Nó không mô tả cấu trúc nhầm lẫn hay mức độ nghiêm trọng khác nhau của lỗi và không đo calibration. Vì vậy phải kèm per-class F1/support và confusion matrix.
+Higher Macro-F1 is better. Equal class weights make difficult classes more visible than in Accuracy. However, Macro-F1 does not describe which classes are confused, distinguish error severity or measure calibration. Report per-class F1/support and the confusion matrix alongside it.
 
-Ví dụ tính tay với K=3 để kiểm tra công thức (không phải số đo nghiên cứu):
+Hand-calculated example with K=3 to verify the formulas; these are not experimental measurements:
 
 ```text
 y_true = [0,0,1,1,2,2]
@@ -42,44 +42,44 @@ F1 = [4/5, 2/5, 0]
 Macro-F1 = (4/5 + 2/5 + 0)/3 = 0.4
 ```
 
-Nếu giữ chính ví dụ đó trong universe 45 lớp, 42 lớp còn lại có F1=0 và Macro-F1=1.2/45. Đây là lý do phải ghi rõ universe; không diễn giải F1 của smoke subset như hiệu năng thật.
+If the same example is evaluated in a 45-class universe, the other 42 classes have F1=0 and Macro-F1 becomes 1.2/45. State the class universe explicitly; do not interpret smoke-subset F1 as real model performance.
 
-## Robustness và primary metric
+## Robustness and the primary metric
 
-**Điều chỉnh khi tích hợp repo nhóm:** `docs/protocol.md` hiện đề xuất **Unseen Mean Accuracy** làm primary, Overall Mean Corrupted Accuracy là secondary. Giữ đề xuất hiện tại của repo để cả nhóm review trước freeze; không coi lựa chọn trong bản Word cũ là đã tự động thay thế protocol mới. Chọn checkpoint bằng `(clean val Accuracy + mean seen val Accuracy)/2` theo `configs/base.yaml`, không dùng unseen.
+**Group repository integration:** `docs/protocol.md` currently proposes **Unseen Mean Accuracy** as the primary endpoint and Overall Mean Corrupted Accuracy as secondary. Preserve the repository's proposal for group review before design freeze; the choice in the earlier Word draft does not automatically override the newer protocol. Select checkpoints using `(clean val Accuracy + mean seen val Accuracy)/2`, as specified in `configs/base.yaml`, without using unseen families.
 
-Mỗi condition là một cặp `(corruption family, severity)`. Có 5 họ × 3 mức = 15 condition; clean riêng, severity=0. Mỗi condition đánh giá trên **cùng image ID, cùng nhãn**, cùng instance corruption giữa các model/seed.
+Each condition is a `(corruption family, severity)` pair. There are 5 families × 3 levels = 15 corrupted conditions; clean images are evaluated separately. Every condition uses **the same image IDs and ground-truth labels**, with identical corruption instances across models and training seeds.
 
 ```text
 A_corr = (1/15) Σ_(c=1..5) Σ_(s=1..3) A_(c,s)
-A_seen = (1/9) Σ_(c thuộc 3 họ seen) Σ_(s=1..3) A_(c,s)
-A_unseen = (1/6) Σ_(c thuộc 2 họ unseen) Σ_(s=1..3) A_(c,s)
+A_seen = (1/9) Σ_(c in the 3 seen families) Σ_(s=1..3) A_(c,s)
+A_unseen = (1/6) Σ_(c in the 2 unseen families) Σ_(s=1..3) A_(c,s)
 F1_corr = (1/15) Σ_(c,s) MacroF1_(c,s)
 A_worst = min_(c,s) A_(c,s)
 Drop_pp = 100 × (A_clean - A_corr)
 ```
 
-Primary dự kiến của repo: **Unseen Mean Top-1 Accuracy**. Supporting: overall mean corrupted Accuracy, clean Accuracy/Macro-F1, mean corrupted Macro-F1, seen Accuracy, worst condition, Drop_pp. Trung bình theo điều kiện có trọng số bằng nhau; Overall = (9×Seen + 6×Unseen)/15, **không phải** (Seen+Unseen)/2. Corrupted Macro-F1 là trung bình các Macro-F1 từng condition, không gộp dự đoán từ 15 condition rồi mới tính F1.
+The repository's proposed primary metric is **Unseen Mean Top-1 Accuracy**. Supporting metrics are overall mean corrupted Accuracy, clean Accuracy/Macro-F1, mean corrupted Macro-F1, seen Accuracy, worst-condition Accuracy and Drop_pp. Conditions receive equal weight: Overall = (9×Seen + 6×Unseen)/15, **not** (Seen+Unseen)/2. Corrupted Macro-F1 is the mean of condition-level Macro-F1 values; do not pool predictions from all 15 conditions before computing F1.
 
-`A_worst` là condition có Accuracy thấp nhất, không phải độ bền vững đối kháng trên từng ảnh. `Drop_pp` có thể âm nếu một corruption giúp model đoán tốt hơn; không ép về 0. Trung bình tốt vẫn có thể che mức nhiễu nặng, nên cần bảng từng family/severity. Bộ nhiễu này do nhóm thiết kế; không gọi là benchmark RESISC45-C chính thức hoặc mCE ImageNet-C.
+`A_worst` is the lowest condition-level Accuracy, not per-image adversarial robustness. `Drop_pp` can be negative if a corruption improves predictions; do not clamp it to zero. A strong average can still hide poor performance at high severity, so report results for every family/severity. This suite is designed by the group; do not describe it as an official RESISC45-C benchmark or ImageNet-C mCE.
 
-Evaluator repo dùng chỉ số `level_idx=0,1,2`, clean `=-1`; các mức L1/L2/L3 trong paper tương ứng idx+1. Tên family là `gaussian_noise`, `gaussian_blur`, `jpeg`, `motion_blur`, `haze` đúng YAML hiện có.
+The repository evaluator uses `level_idx=0,1,2`, with clean `=-1`; paper levels L1/L2/L3 correspond to idx+1. Family names are `gaussian_noise`, `gaussian_blur`, `jpeg`, `motion_blur` and `haze`, matching the existing YAML.
 
-Trước freeze, scope là clean + 9 seen condition. `suite_complete` chỉ nói scope đã chọn đủ hay chưa; `full_suite_complete` mới xác nhận clean + toàn bộ seen/unseen. Unseen/overall/worst/drop để `null` nếu chưa đủ điều kiện tương ứng, tránh gọi trung bình trên vài condition là overall. `selection_score` cũng để `null` nếu chưa đủ 9 seen. Partial smoke không được đưa vào bảng nghiên cứu.
+Before design freeze, the scope is clean + 9 seen conditions. `suite_complete` indicates coverage of the selected scope; only `full_suite_complete` confirms clean plus all seen/unseen conditions. Unseen/overall/worst/drop metrics remain `null` until their required conditions are complete, preventing a partial-condition average from being presented as overall performance. `selection_score` is also `null` if any of the 9 seen conditions are missing. Partial smoke results must not appear in research tables.
 
-## Tổng hợp giữa seed
+## Aggregation across seeds
 
-Với R training seed và cùng checkpoint-selection/evaluation protocol:
+For R training seeds under the same checkpoint-selection and evaluation protocol:
 
 ```text
 mean = (1/R) Σ_r m_r
 sample_SD = sqrt[Σ_r (m_r - mean)^2 / (R - 1)]
 ```
 
-Tính summary theo condition cho **từng training seed trước**, sau đó lấy mean ± sample SD của cùng chỉ số giữa seed. Dùng `ddof=1`; một seed có SD chưa xác định (`null`/để trống), không báo `±0`. Cần ghi n_seeds và seed IDs. SD giữa seed không phải khoảng tin cậy; không suy ra significance từ 3 lần chạy.
+Compute condition summaries for **each training seed first**, then calculate the mean ± sample SD of the same metric across seeds. Use `ddof=1`; SD is undefined for one seed (`null`/blank), so do not report `±0`. State n_seeds and the seed IDs. Between-seed SD is not a confidence interval; three runs alone do not establish statistical significance.
 
-Nếu bootstrap sau này: resample **image ID gốc**, giữ toàn bộ phiên bản clean/corrupted và cặp dự đoán hai model đi cùng ID. Không giả định 100.800 bản ảnh là các mẫu độc lập. Giai đoạn nền tảng chưa triển khai bootstrap.
+For a later bootstrap analysis, resample **source image IDs**, keeping all clean/corrupted versions and paired predictions from both models together. Do not treat the 100,800 image versions as independent samples. Bootstrap analysis is not implemented in this phase-1 handoff.
 
-## Đối chiếu nguồn
+## Reference alignment
 
-Implementation `rgmfa/metrics.py` tương ứng [scikit-learn Accuracy](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.accuracy_score.html) và [scikit-learn F1](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.f1_score.html), với `labels=range(45), average="macro", zero_division=0`. Public API giữ thứ tự `accuracy(pred, target)`, `macro_f1(pred, target, num_classes=45)`, `confusion(pred, target)`; hàm chi tiết `classification_metrics(y_true, y_pred, num_classes)` dùng thứ tự nhãn thật trước. Định nghĩa corruption lấy cảm hứng từ [Hendrycks & Dietterich](https://arxiv.org/abs/1903.12261); mean accuracy ở đây là lựa chọn giao thức của nhóm, không tái sử dụng định nghĩa mCE.
+The implementation in `rgmfa/metrics.py` matches [scikit-learn Accuracy](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.accuracy_score.html) and [scikit-learn F1](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.f1_score.html), with `labels=range(45), average="macro", zero_division=0`. Public APIs retain the prediction-first order: `accuracy(pred, target)`, `macro_f1(pred, target, num_classes=45)` and `confusion(pred, target)`. The detailed function `classification_metrics(y_true, y_pred, num_classes)` takes ground truth first. The corruption setting is inspired by [Hendrycks & Dietterich](https://arxiv.org/abs/1903.12261); the mean-accuracy definitions here are group protocol choices and do not reuse the mCE definition.
