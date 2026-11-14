@@ -1,6 +1,22 @@
 % Owner: TV4 + TV1
 % - Write LAST, from real numbers only: task, gap, method, protocol, headline result incl. negative findings.
 \begin{abstract}
-TODO.
+Remote sensing scene classification must recognize varied spatial patterns while
+remaining useful when image quality deteriorates. This project investigates
+whether cross-layer agreement can guide adaptive multi-scale aggregation under
+common image corruptions. The proposed Reliability-Gated Multi-Scale Feature
+Aggregation (RG-MFA) design uses a ResNet-18 backbone, three projected feature
+levels, and an agreement-conditioned learned gate. Planned training combines
+clean and corrupted views with cross-entropy and Jensen--Shannon consistency.
+The evaluation protocol uses NWPU-RESISC45 and a custom suite of five corruption
+families at three severities, separating seen families from families held out
+of training and model selection. Comparisons isolate augmentation, consistency,
+projection capacity, multi-scale fusion, learned weighting, and agreement.
+The repository currently proposes unseen-family mean Top-1 Accuracy as the
+primary endpoint, supported by clean and overall performance, Macro-F1 and
+inference cost. \textbf{This is a pre-experiment scaffold: no model improvements
+or experimental results are claimed.} All measurement cells remain empty.
+The final abstract must be rewritten from traceable measurements after protocol
+review, design freeze, and completion of the planned experiments.
 \keywords{Remote sensing \and Scene classification \and Robustness \and Multi-scale fusion}
 \end{abstract}

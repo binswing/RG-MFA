@@ -1,0 +1,9 @@
+baseline_id,variant_id,component,split,n_paired_seeds,delta_unseen_accuracy_pp,delta_overall_accuracy_pp,delta_clean_accuracy_pp,notes
+B0,B1,augmentation,,,,,,
+B1,B2,consistency,,,,,,
+B2,A0,matched_projection,,,,,,
+A0,A1,multi_scale,,,,,,
+A1,A1c,concat_control,,,,,,
+A1,A2,learned_gate,,,,,,
+A2,P,agreement,,,,,,
+B2,P,full_method,,,,,,

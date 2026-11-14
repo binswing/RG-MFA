@@ -1,0 +1,5 @@
+image_id,y_true,y_pred,condition,level_idx
+class_0/image.jpg,0,0,clean,-1
+class_1/image.jpg,1,1,clean,-1
+class_0/image.jpg,0,0,gaussian_noise,0
+class_1/image.jpg,1,0,gaussian_noise,0

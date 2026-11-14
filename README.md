@@ -71,6 +71,27 @@ python scripts/preview_corruptions.py --n 8
 
 ## Train and evaluate
 
+**TV4 phase 1:** metrics, CSV evaluation/model adapter, empty result tables and LNCS source are now implemented. Checkpoint/data assembly still awaits the TV2/TV3 modules on the integration base. See [the experiment plan](docs/experiment_plan.md), [metric definitions](docs/metrics.md), [verification](docs/tv4_verification.md) and [LNCS instructions](paper/README.md).
+
+Run the TV4 tests without downloading data or pretrained weights:
+
+```
+python -m pytest tests/test_metrics.py tests/test_metrics_extended.py tests/test_evaluator.py tests/test_evaluation_templates.py -q
+python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predictions.csv --classes examples/tv4/classes.txt --manifest examples/tv4/val.txt --allow-partial --data-kind synthetic_smoke
+```
+
+The sample IDs/classes/predictions are artificial software fixtures, not RESISC45 measurements or B0/P results. It covers only clean and noise L1, so the report is partial and cannot be used for selection or research tables. Use a new output run directory on each invocation. The CLI keeps scores as fractions in JSON and percent in CSV, plus paired NPZ predictions. In this phase `--checkpoint` records provenance only; it does not load weights.
+
+CSV columns are `image_id,y_true,y_pred,condition,level_idx`; levels are **0,1,2**, clean **-1**. Class IDs come from the ordered 45-line `classes.txt`. Pre-freeze validation excludes unseen families. `--include-unseen` and test require an actual design-freeze decision; the commented example does not unlock them. A complete final test also needs the reviewed suite fingerprint and the actual test split list.
+
+Generate fresh blank tables in a separate directory (the checked-in templates already exist):
+
+```
+python scripts/aggregate_results.py --init-templates --output-root .test_tmp/fresh_templates
+```
+
+The rest of the commands below describe **later integration milestones**; they still depend on the dataset/training implementations. This phase does not claim that the complete training or research pipeline runs.
+
 ```
 python scripts/train.py    --config configs/experiments/P_rgmfa.yaml --seed 42
 python scripts/evaluate.py --run runs/P_seed42 --split val
@@ -91,7 +112,7 @@ python scripts/benchmark_efficiency.py --runs runs/B2_seed42 runs/A2_seed42 runs
 python scripts/make_figures.py
 ```
 
-Checkpoints: `<link to Hugging Face Hub / Drive folder + SHA256>`.
+Checkpoints: pending a real shared storage URL and SHA256 from TV3. No trained checkpoint is supplied by the TV4 phase-1 branch.
 
 ## Ground rules
 
