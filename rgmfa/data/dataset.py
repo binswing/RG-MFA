@@ -8,7 +8,9 @@ Class order comes from data/splits/classes.txt and is identical for every split.
 Builders for the other modules:
     build_train_dataset(cfg)                     -> RESISC45 for the trainer (TV3), wired from the config
     condition_datasets(cfg_or_root, split, suite) -> {("clean", -1): ds, (family, level_idx): ds, ...}
-                                                    for evaluator.evaluate_model (TV4); seen only by default
+                                                    for evaluator.evaluate_model (TV4); seen only by default;
+                                                    refuses a machine whose suite fingerprint differs
+    fingerprint_probe(root, splits_dir)          -> the probe images the suite fingerprint is computed on
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ from pathlib import Path
 
 from torch.utils.data import Dataset
 
-from rgmfa.data.corruptions import EvalSuite, RandomSeenCorruption
+from rgmfa.data.corruptions import FINGERPRINT_PROBE_SIZE, EvalSuite, RandomSeenCorruption, default_probe_ids
 from rgmfa.data.splits import check_split_files, class_of, load_classes, read_split, stratified_fraction
 from rgmfa.data.transforms import build_eval_transform, build_train_transform
 
@@ -106,16 +108,35 @@ def build_train_dataset(cfg: dict) -> RESISC45:
                     fraction=float(d.get("train_fraction", 1.0)), seed=int(d.get("subset_seed", 0)))
 
 
+def fingerprint_probe(root: str | Path, splits_dir: str | Path = "data/splits",
+                      k: int = FINGERPRINT_PROBE_SIZE) -> list:
+    """[(image_id, uint8 224x224x3)] for k evenly spaced val images, decoded and resized exactly as for
+    evaluation. The only probe set for EvalSuite.fingerprint/verify, so every caller hashes the same pixels."""
+    from PIL import Image
+
+    root, splits_dir = resolve_path(root), resolve_path(splits_dir)
+    t = build_eval_transform({})
+    probe = []
+    for image_id in default_probe_ids(read_split(splits_dir, "val"), k):
+        with Image.open(root / image_id) as im:                 # same decode as RESISC45.load_image
+            probe.append((image_id, t.geometric(im.convert("RGB"))))
+    return probe
+
+
 def condition_datasets(cfg: dict, split: str, suite: EvalSuite | str | None = None,
-                       groups=("seen",)) -> dict[tuple[str, int], RESISC45]:
+                       groups=("seen",), check_fingerprint: bool = True) -> dict[tuple[str, int], RESISC45]:
     """{("clean", -1): clean ds, (family, level_idx): corrupted ds, ...} in suite order, for evaluate_model.
-    groups=("seen",) by default; pass ("seen", "unseen") only after the design freeze."""
+    groups=("seen",) by default; pass ("seen", "unseen") only after the design freeze.
+    Once the yaml holds a fingerprint (design freeze), this machine must reproduce it, otherwise
+    FingerprintMismatch is raised before any image is scored. check_fingerprint=False is for debugging only."""
     d = cfg.get("data", {})
     if suite is None:
         suite = cfg.get("eval", {}).get("suite", "configs/corruptions/eval_suite.yaml")
     if not isinstance(suite, EvalSuite):
         suite = EvalSuite(resolve_path(suite))
     root, splits_dir = d.get("root", "data/raw/NWPU-RESISC45"), d.get("splits_dir", "data/splits")
+    if check_fingerprint and suite.expected_fingerprint:
+        suite.verify(fingerprint_probe(root, splits_dir))
     transform = build_eval_transform(cfg)
     out = {("clean", -1): RESISC45(root, split, splits_dir, transform=transform)}
     for cond in suite.conditions(groups):

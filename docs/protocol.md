@@ -5,7 +5,8 @@ Items marked **(proposed)** are defaults from the plan review: confirm or change
 
 ## 1. Data
 
-- Split: TorchGeo / Neumann et al. 60/20/20 lists: 18,900 train / 6,300 val / 6,300 test.
+- Split: TorchGeo / Neumann et al. 60/20/20 lists (18,900 / 6,300 / 6,300) minus the duplicate exclusions below:
+  **18,900 train / 6,296 val / 6,298 test**.
 - Manifest SHA256 (data version, logged by every run): `8623eb0073ba0a5084d6d51ea51853bc3a0d873582343e954718b165505da31e`
   (`data/splits/manifest.csv`, 2026-11-15). The split lists are not class-stratified (test: 115–169 images per class).
 - Cross-split duplicates (adopted 2026-11-15 by TV2, to be confirmed at the 20/11 review): a pair is a duplicate if the sha256 is identical,
@@ -45,7 +46,7 @@ Why unseen is primary: the seen families are in the training distribution of eve
 
 ## 5. Decision rules
 
-Noise floor: one accuracy on 6,300 images at about 90% has a standard error of about 0.38 pp. Paired comparisons on the same images are tighter, but differences under about 0.5 pp should not be claimed without the test below.
+Noise floor: one accuracy on the 6,298 test images at about 90% has a standard error of about 0.38 pp. Paired comparisons on the same images are tighter, but differences under about 0.5 pp should not be claimed without the test below.
 
 - **H1 (P > B2), H3 (P > A2)** are *supported* only if the seed-mean difference on the primary endpoint is > 0 **and** the paired bootstrap 95% CI excludes 0 (resample image IDs, average over seeds; `scripts/stats.py`). Otherwise they are reported as *not supported*.
 - **H4**: clean-accuracy drop of P vs B2 ≤ 1.0 pp (seed mean).

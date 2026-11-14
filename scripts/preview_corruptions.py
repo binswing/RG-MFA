@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from rgmfa.data.corruptions import EvalSuite, apply, default_probe_ids
+from rgmfa.data.corruptions import FINGERPRINT_PROBE_SIZE, EvalSuite, FingerprintMismatch, apply
+from rgmfa.data.dataset import fingerprint_probe
 from rgmfa.data.splits import read_split
 from rgmfa.data.transforms import build_eval_transform
 
@@ -69,12 +70,16 @@ def main() -> None:
     p.add_argument("--n", type=int, default=8)
     p.add_argument("--write-fingerprint", action="store_true")
     p.add_argument("--n-stats", type=int, default=450, help="val images for PSNR/SSIM (evenly spaced)")
-    p.add_argument("--n-probe", type=int, default=16, help="val images in the fingerprint probe set")
+    p.add_argument("--n-probe", type=int, default=FINGERPRINT_PROBE_SIZE,
+                   help="val images in the fingerprint probe set (only the default can be written to the yaml)")
     p.add_argument("--root", default="data/raw/NWPU-RESISC45")
     p.add_argument("--splits-dir", default="data/splits")
     p.add_argument("--tables", default="results/tables")
     p.add_argument("--figures", default="results/figures")
     a = p.parse_args()
+    if a.write_fingerprint and a.n_probe != FINGERPRINT_PROBE_SIZE:
+        p.error(f"--write-fingerprint needs the default --n-probe {FINGERPRINT_PROBE_SIZE}: "
+                "every machine checks the yaml fingerprint on that probe set")
 
     from skimage.metrics import peak_signal_noise_ratio, structural_similarity
 
@@ -128,13 +133,12 @@ def main() -> None:
     grid_figure([(i, load224(root, i, t)) for i in grid_ids], suite, conds, Path(a.figures) / "corruption_preview.png")
 
     # ---- fingerprint
-    probe = [(i, load224(root, i, t)) for i in default_probe_ids(val, a.n_probe)]
-    fp = suite.fingerprint(probe)
+    probe = fingerprint_probe(root, a.splits_dir, a.n_probe)
+    try:                       # a non-default probe size cannot be compared with the yaml's fingerprint
+        fp = suite.verify(probe) if a.n_probe == FINGERPRINT_PROBE_SIZE else suite.fingerprint(probe)
+    except FingerprintMismatch as e:
+        sys.exit(f"MISMATCH: {e}")
     print(f"Suite v{suite.version} fingerprint ({len(probe)} probe images): {fp}")
-    if suite.expected_fingerprint and suite.expected_fingerprint != fp:
-        print(f"MISMATCH with the yaml fingerprint {suite.expected_fingerprint}: this machine produces different "
-              f"corrupted images (library versions?). Do not evaluate until resolved.")
-        sys.exit(1)
     if a.write_fingerprint:
         text = Path(a.suite).read_text(encoding="utf-8")
         new, n = re.subn(r"(?m)^fingerprint:.*$", f"fingerprint: {fp}", text)

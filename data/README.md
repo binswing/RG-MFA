@@ -20,6 +20,7 @@ Each check is enforced:
 |---|---|
 | `python scripts/verify_data.py` (all images, ~1 min) or `--sample 500` (seconds) | missing, extra or modified images; split files that differ from `SHA256SUMS` |
 | `RESISC45(...)` refuses split files that don't match `SHA256SUMS` | hand edits, CRLF conversion, stale lists |
+| `verify_data.py` and `condition_datasets(...)` compare 16 val probe images, decoded and corrupted under every eval condition, with the suite fingerprint | a Pillow/OpenCV/numpy version that changes decoded or corrupted pixels (e.g. Kaggle's preinstalled ones). Pillow and OpenCV are pinned in `requirements.txt` |
 | Every run logs `sha256(manifest.csv)` (`rgmfa/utils/runlog.py`) | runs made on different data versions. Only compare runs with the same hash |
 | CI test `test_committed_split_files_match_sha256sums` | a commit that changes split files without regenerating `SHA256SUMS` |
 
@@ -28,7 +29,7 @@ Each check is enforced:
 ```
 git pull                                  # brings data/splits/
 python scripts/download_data.py           # pinned files -> data/raw/, SHA256-verified, unzipped (skips what is already verified)
-python scripts/verify_data.py             # must print OK and data version 8623eb00...a31e
+python scripts/verify_data.py             # must print OK, data version 8623eb00...a31e and the suite fingerprint
 ```
 
 On Kaggle/Colab, put the data elsewhere with `--out` / `--root`. Set `data.root` in the config to match.

@@ -46,6 +46,8 @@ RG-MFA/
 Reference environment: Python 3.14, torch 2.14.1 + torchvision built for **CUDA 12.6** (`cu126`).
 cu126 is the team default because CUDA 13 builds drop older GPUs such as Kaggle's P100; any driver
 supporting CUDA ≥ 12.6 works. On Kaggle/Colab keep the preinstalled torch and only run `pip install -e .`.
+That step replaces the preinstalled Pillow and OpenCV with the pinned versions, because corrupted images must be
+byte-identical on every machine. `scripts/verify_data.py` checks this against the eval-suite fingerprint.
 
 ```
 python -m venv .venv

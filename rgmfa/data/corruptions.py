@@ -6,6 +6,9 @@ Contract
   every machine. Never use Python's hash() (salted per process) or the global numpy/torch RNG. CPU only.
 - RESISC45 files are already JPEGs: check that JPEG level 1 (q=80) really degrades them.
   scripts/preview_corruptions.py reports PSNR/SSIM per family x level so levels are comparable.
+- The bytes also depend on library versions (Pillow decode/resize/JPEG, OpenCV blur, numpy noise), so
+  requirements.txt pins Pillow and OpenCV, and EvalSuite.verify() compares this machine's output with the
+  yaml fingerprint: condition_datasets() and scripts/verify_data.py refuse a machine that differs.
 
 Implementation details (state them in the paper):
 - gaussian_noise: float32, x/255 + sigma * N(0,1), clip to [0,1], round half to even (np.rint) to uint8.
@@ -31,6 +34,11 @@ import numpy as np
 
 SEEN = ("gaussian_noise", "gaussian_blur", "jpeg")
 UNSEEN = ("motion_blur", "haze")
+FINGERPRINT_PROBE_SIZE = 16     # val images in the fingerprint probe set; the yaml fingerprint depends on it
+
+
+class FingerprintMismatch(RuntimeError):
+    """This machine corrupts (or decodes/resizes) the probe images differently from the frozen suite."""
 
 
 def rng_for(image_id: str, family: str, level, seed: int) -> np.random.Generator:
@@ -208,8 +216,21 @@ class EvalSuite:
                 h.update(fn(img, image_id).tobytes())
         return h.hexdigest()
 
+    def verify(self, probe: list[tuple[str, np.ndarray]]) -> str:
+        """This machine's fingerprint over `probe` (from dataset.fingerprint_probe). Raises FingerprintMismatch
+        when the yaml holds a different one: Pillow/OpenCV/numpy versions change the decoded or corrupted
+        bytes, so models evaluated here would not see the same images as everyone else's.
+        Before the freeze the yaml has no fingerprint; the value is returned so machines can be compared."""
+        got = self.fingerprint(probe)
+        if self.expected_fingerprint and got != self.expected_fingerprint:
+            raise FingerprintMismatch(
+                f"suite v{self.version}: this machine's fingerprint {got} differs from the yaml's "
+                f"{self.expected_fingerprint}. Install the pinned Pillow/OpenCV (requirements.txt) and rerun "
+                f"scripts/verify_data.py; do not evaluate on this machine until they match.")
+        return got
 
-def default_probe_ids(val_ids: list[str], k: int = 16) -> list[str]:
+
+def default_probe_ids(val_ids: list[str], k: int = FINGERPRINT_PROBE_SIZE) -> list[str]:
     """The fingerprint probe set: k evenly spaced IDs of the sorted val list (one per ~3 classes)."""
     ids = sorted(val_ids)
     step = max(1, len(ids) // k)

@@ -11,7 +11,7 @@ import yaml
 from PIL import Image
 
 from rgmfa.data import corruptions as C
-from rgmfa.data.dataset import RESISC45, build_train_dataset, condition_datasets
+from rgmfa.data.dataset import RESISC45, build_train_dataset, condition_datasets, fingerprint_probe
 from rgmfa.data.splits import (build_manifest, estimate_jpeg_quality, find_exact_duplicates, find_near_duplicates,
                                inspect_image, pixel_mae, read_split, verify_data, write_exclusions, write_lines,
                                write_manifest, write_sha256sums)
@@ -189,6 +189,31 @@ def test_condition_datasets_keys(mini):
     assert len(both) == 16 and ("haze", 2) in both
     a, b = seen[("jpeg", 2)][0]["image"], seen[("jpeg", 2)][0]["image"]
     assert torch.equal(a, b) and not torch.equal(a, seen[("clean", -1)][0]["image"])
+
+
+def test_condition_datasets_refuse_a_machine_with_another_fingerprint(mini):
+    root, splits = mini
+    cfg = {"data": {"root": str(root), "splits_dir": str(splits)}}
+    spec = yaml.safe_load(SUITE.read_text(encoding="utf-8"))
+    probe = fingerprint_probe(root, splits)
+    assert [i for i, _ in probe] == read_split(splits, "val") and probe[0][1].shape == (224, 224, 3)
+    fp = C.EvalSuite({**spec, "fingerprint": None}).verify(probe)        # before the freeze: just reported
+    assert len(fp) == 64
+    assert len(condition_datasets(cfg, "val", C.EvalSuite({**spec, "fingerprint": fp}))) == 10
+    other = C.EvalSuite({**spec, "fingerprint": "0" * 64})
+    with pytest.raises(C.FingerprintMismatch):
+        condition_datasets(cfg, "val", other)
+    assert len(condition_datasets(cfg, "val", other, check_fingerprint=False)) == 10
+
+
+def test_pixel_libraries_are_pinned_to_the_lock():
+    """Decoded/resized/corrupted bytes depend on Pillow and OpenCV: requirements.txt pins the lock's versions."""
+    def pins(name):
+        lines = (REPO / name).read_text(encoding="utf-8").splitlines()
+        return dict(l.split("#")[0].strip().lower().split("==", 1) for l in lines if "==" in l.split("#")[0])
+    req, lock = pins("requirements.txt"), pins("requirements-lock.txt")
+    for package in ("pillow", "opencv-python-headless"):
+        assert lock.get(package) and req.get(package) == lock[package], package
 
 
 def test_build_train_dataset_from_config(mini):
