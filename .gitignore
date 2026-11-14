@@ -34,3 +34,5 @@ paper/*.fls
 Thumbs.db
 .vscode/
 .idea/
+
+CLAUDE.md
