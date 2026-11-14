@@ -1,0 +1,10 @@
+model_id,split,n_seeds,seed_ids,clean_accuracy_mean_pct,clean_accuracy_sd_pct,clean_macro_f1_mean_pct,clean_macro_f1_sd_pct,seen_accuracy_mean_pct,seen_accuracy_sd_pct,unseen_accuracy_mean_pct,unseen_accuracy_sd_pct,mean_corrupted_accuracy_mean_pct,mean_corrupted_accuracy_sd_pct,mean_corrupted_macro_f1_mean_pct,mean_corrupted_macro_f1_sd_pct,worst_condition_accuracy_mean_pct,worst_condition_accuracy_sd_pct,accuracy_drop_mean_pp,accuracy_drop_sd_pp,suite_sha256,split_sha256,notes
+B0,,,,,,,,,,,,,,,,,,,,,,
+B1,,,,,,,,,,,,,,,,,,,,,,
+B2,,,,,,,,,,,,,,,,,,,,,,
+A0,,,,,,,,,,,,,,,,,,,,,,
+A1,,,,,,,,,,,,,,,,,,,,,,
+A1c,,,,,,,,,,,,,,,,,,,,,,
+A2,,,,,,,,,,,,,,,,,,,,,,
+P,,,,,,,,,,,,,,,,,,,,,,
+X,,,,,,,,,,,,,,,,,,,,,,

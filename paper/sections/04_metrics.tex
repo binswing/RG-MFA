@@ -1,0 +1,47 @@
+% Owner: TV4. Definitions shared by all models, fractions in formulas.
+\subsection{Evaluation Metrics and Scope}
+For $N$ images with true labels $y_j$ and Top-1 predictions
+$\hat y_j=\arg\max_k z_{j,k}$, Accuracy is
+\begin{equation}
+ A=\frac{1}{N}\sum_{j=1}^{N}\mathbf{1}[\hat y_j=y_j].
+\end{equation}
+The confusion matrix uses true classes on rows and predicted classes on columns.
+For each class $k$, precision is $TP_k/(TP_k+FP_k)$ and recall is
+$TP_k/(TP_k+FN_k)$. We compute
+\begin{equation}
+ F_{1,k}=\frac{2TP_k}{2TP_k+FP_k+FN_k},\qquad
+ F_{1,\mathrm{macro}}=\frac{1}{45}\sum_{k=0}^{44}F_{1,k}.
+\end{equation}
+Zero denominators yield zero, and all 45 classes remain in the label universe,
+including classes absent from a smoke subset. Metrics use the entire condition;
+we never average mini-batch F1 values. Higher scores are better. Accuracy can
+hide difficult classes, while Macro-F1 does not describe probability calibration
+or which classes are confused; per-class results and confusion matrices remain
+necessary.
+
+The current repository protocol proposes unseen-family mean Accuracy as the
+primary endpoint. This choice is still subject to group review before any final
+results are inspected. For corruption families $\mathcal C$ and three severity
+levels, condition averages use equal weights:
+\begin{equation}
+ A_{\mathcal C}=\frac{1}{3|\mathcal C|}\sum_{c\in\mathcal C}\sum_{s=1}^{3}A_{c,s}.
+\end{equation}
+The initial suite contains three seen and two unseen families, so the overall
+mean is $(9A_{\mathrm{seen}}+6A_{\mathrm{unseen}})/15$, excluding clean images.
+Corrupted Macro-F1 averages condition-level Macro-F1 values. We also report
+worst-condition Accuracy and $100(A_{\mathrm{clean}}-A_{\mathrm{overall}})$ in
+percentage points. These are custom-suite metrics, not ImageNet-C mCE.
+
+Before design freeze, validation includes only clean and the nine seen
+conditions. Checkpoint selection uses
+$(A_{\mathrm{clean,val}}+A_{\mathrm{seen,val}})/2$, as specified by the shared
+configuration. Unseen and overall metrics remain undefined until their complete
+evaluation scope is available. Unseen families are never used for tuning.
+The software uses level indices 0--2 (clean $=-1$); paper levels 1--3 correspond
+to those same conditions.
+
+Across training seeds, report the arithmetic mean and sample standard deviation
+with denominator $R-1$, stating $R$. With one seed, between-run SD is undefined.
+Seed SD is not a confidence interval. Planned paired bootstrap analysis resamples
+source image IDs with all their corruption versions together; it is a later
+milestone and is not implemented by the phase-1 evaluator.

@@ -1,0 +1,7 @@
+# Preserve the exact bytes of the official Springer resources for SHA256 checks.
+paper/llncs.cls -text
+paper/splncs04.bst -text
+paper/vendor_readme.txt -text
+paper/vendor_history.txt -text
+# Split lists + manifest are hashed (SHA256SUMS; runs log sha256(manifest.csv)): LF on every OS.
+data/splits/** text eol=lf

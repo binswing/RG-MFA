@@ -1,8 +1,77 @@
 """Run metadata (plan section 9, minimum logging)."""
+from __future__ import annotations
+
+import hashlib
+import os
+import platform
+import subprocess
+from datetime import datetime, timezone
+from importlib import metadata
+from pathlib import Path
+
+import torch
+import torchvision
+
+REPO = Path(__file__).resolve().parents[2]
+_PACKAGES = ("numpy", "pillow", "opencv-python-headless", "scikit-learn", "scikit-image", "pyyaml")
 
 
-def collect_meta(cfg: dict) -> dict:
-    """git commit (+ dirty flag), split manifest sha256, eval-suite version and fingerprint, seed,
-    python / torch / torchvision / CUDA / cuDNN / Pillow / OpenCV versions, GPU name + VRAM,
-    hostname, start time."""
-    raise NotImplementedError
+def _git(*args: str) -> str | None:
+    try:
+        out = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() if out.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _sha256(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def gpu_info() -> dict:
+    if not torch.cuda.is_available():
+        return {"gpu": None}
+    p = torch.cuda.get_device_properties(0)
+    free, total = torch.cuda.mem_get_info(0)
+    return {
+        "gpu": p.name,
+        "gpu_mem_total_gb": round(total / 2**30, 2),
+        "gpu_mem_free_gb": round(free / 2**30, 2),
+        "gpu_capability": f"{p.major}.{p.minor}",
+        "gpu_count": torch.cuda.device_count(),
+    }
+
+
+def collect_meta(cfg: dict | None = None) -> dict:
+    """git commit (+ dirty flag), split manifest sha256, eval-suite version and fingerprint, library
+    versions, GPU name + VRAM, start time. Missing pieces (no git, no splits yet) are recorded as None."""
+    status = _git("status", "--porcelain")
+    meta = {
+        "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": _git("rev-parse", "HEAD"),
+        "git_dirty": None if status is None else bool(status),
+        "python": platform.python_version(),
+        "os": platform.platform(),
+        "cpu_count": os.cpu_count(),
+        "torch": torch.__version__,
+        "torchvision": torchvision.__version__,
+        "cuda": torch.version.cuda,
+        "cudnn": torch.backends.cudnn.version() if torch.backends.cudnn.is_available() else None,
+        **gpu_info(),
+        "packages": {},
+    }
+    for name in _PACKAGES:
+        try:
+            meta["packages"][name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            meta["packages"][name] = None
+
+    if cfg:
+        splits_dir = REPO / cfg.get("data", {}).get("splits_dir", "data/splits")
+        meta["split_manifest_sha256"] = _sha256(splits_dir / "manifest.csv")
+        suite = cfg.get("eval", {}).get("suite")
+        if suite and (REPO / suite).is_file():
+            import yaml
+            s = yaml.safe_load((REPO / suite).read_text(encoding="utf-8"))
+            meta["eval_suite"] = {"path": suite, "version": s.get("version"), "fingerprint": s.get("fingerprint")}
+    return meta

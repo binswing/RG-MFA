@@ -31,7 +31,7 @@ RG-MFA/
 │   ├── engine/    trainer.py, evaluator.py                                       TV3 / TV4
 │   └── utils/     config.py, seed.py, runlog.py
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
-│   prepare_splits  audit_dataset  preview_corruptions  train  evaluate  run_matrix
+│   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  train  evaluate  run_matrix
 │   benchmark_efficiency  aggregate_results  stats  make_figures
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -43,28 +43,58 @@ RG-MFA/
 
 ## Setup
 
-Use Python 3.11 or 3.12 in a fresh virtual environment.
+Reference environment: Python 3.14, torch 2.14.1 + torchvision built for **CUDA 12.6** (`cu126`).
+cu126 is the team default because CUDA 13 builds drop older GPUs such as Kaggle's P100; any driver
+supporting CUDA ≥ 12.6 works. On Kaggle/Colab keep the preinstalled torch and only run `pip install -e .`.
+That step replaces the preinstalled Pillow and OpenCV with the pinned versions, because corrupted images must be
+byte-identical on every machine. `scripts/verify_data.py` checks this against the eval-suite fingerprint.
 
 ```
 python -m venv .venv
 .venv\Scripts\activate                # Windows; source .venv/bin/activate elsewhere
 # install torch + torchvision for your CUDA version (command from pytorch.org/get-started), then:
 pip install -e ".[dev]"
-pip freeze > requirements-lock.txt     # commit once everything works
+# or reproduce the exact package set:  pip install -r requirements-lock.txt && pip install -e . --no-deps
+python scripts/smoke_test.py           # env + GPU check, ResNet-18 one-batch, overfit, throughput/VRAM
 pytest -q
 ```
 
+`scripts/smoke_test.py` writes `results/env/smoke_<gpu>.json`; commit it so the team can compare machines.
+
 ## Data
 
-See [data/README.md](data/README.md), then:
+See [data/README.md](data/README.md). On every machine (laptop, Kaggle, Colab):
 
 ```
-python scripts/prepare_splits.py --root data/raw/NWPU-RESISC45
-python scripts/audit_dataset.py
-python scripts/preview_corruptions.py --n 8
+python scripts/download_data.py      # pinned TorchGeo files, SHA256-verified, unzipped into data/raw/
+python scripts/verify_data.py        # images + data/splits match the committed manifest (also after git pull)
 ```
+
+`data/splits/` (split lists, duplicate exclusions, manifest) is committed: never regenerate or edit it locally.
+TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corruptions.py`.
 
 ## Train and evaluate
+
+**TV4 phase 1:** metrics, CSV evaluation/model adapter, empty result tables and LNCS source are now implemented. Checkpoint/data assembly still awaits the TV2/TV3 modules on the integration base. See [the experiment plan](docs/experiment_plan.md), [metric definitions](docs/metrics.md), [verification](docs/tv4_verification.md) and [LNCS instructions](paper/README.md).
+
+Run the TV4 tests without downloading data or pretrained weights:
+
+```
+python -m pytest tests/test_metrics.py tests/test_metrics_extended.py tests/test_evaluator.py tests/test_evaluation_templates.py -q
+python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predictions.csv --classes examples/tv4/classes.txt --manifest examples/tv4/val.txt --allow-partial --data-kind synthetic_smoke
+```
+
+The sample IDs/classes/predictions are artificial software fixtures, not RESISC45 measurements or B0/P results. It covers only clean and noise L1, so the report is partial and cannot be used for selection or research tables. Use a new output run directory on each invocation. The CLI keeps scores as fractions in JSON and percent in CSV, plus paired NPZ predictions. In this phase `--checkpoint` records provenance only; it does not load weights.
+
+CSV columns are `image_id,y_true,y_pred,condition,level_idx`; levels are **0,1,2**, clean **-1**. Class IDs come from the ordered 45-line `classes.txt`. Pre-freeze validation excludes unseen families. `--include-unseen` and test require an actual design-freeze decision; the commented example does not unlock them. A complete final test also needs the reviewed suite fingerprint. Real-data evaluation of either split checks every image against `data/splits/<split>.txt` (or `--manifest`) and refuses to run without a split list, so a run that skipped images cannot produce a selection score. Paths in the reports are repo-relative (files outside the repo keep only their name, next to their SHA256).
+
+Generate fresh blank tables in a separate directory (the checked-in templates already exist):
+
+```
+python scripts/aggregate_results.py --init-templates --output-root .test_tmp/fresh_templates
+```
+
+The rest of the commands below describe **later integration milestones**; they still depend on the dataset/training implementations. This phase does not claim that the complete training or research pipeline runs.
 
 ```
 python scripts/train.py    --config configs/experiments/P_rgmfa.yaml --seed 42
@@ -73,7 +103,8 @@ python scripts/run_matrix.py --configs B0 B1 B2 A0 A1 A2 P --seeds 42           
 python scripts/train.py    --config configs/experiments/P_rgmfa.yaml --seed 42 --set data.train_fraction=0.25
 ```
 
-On a 4 GB GPU, add `--set train.batch_size=16 train.grad_accum=2`.
+The default batch (32 per view, 2 views, AMP) peaks at about 1.3 GB on ResNet-18, so a 4 GB laptop GPU is enough.
+Measured compute on an RTX 2050: about 1 GPU-hour per 25-epoch two-view run, excluding data loading (see `results/env/`).
 
 ## Reproduce the paper
 
@@ -85,7 +116,7 @@ python scripts/benchmark_efficiency.py --runs runs/B2_seed42 runs/A2_seed42 runs
 python scripts/make_figures.py
 ```
 
-Checkpoints: `<link to Hugging Face Hub / Drive folder + SHA256>`.
+Checkpoints: pending a real shared storage URL and SHA256 from TV3. No trained checkpoint is supplied by the TV4 phase-1 branch.
 
 ## Ground rules
 

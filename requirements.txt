@@ -3,9 +3,12 @@
 # and commit the lock file (the paper must state exact versions).
 torch>=2.2
 torchvision>=0.17
-numpy
-pillow
-opencv-python-headless   # gaussian/motion blur, fast resize
+numpy>=2.0               # np.bitwise_count (duplicate search); noise bytes are covered by the suite fingerprint
+# Pinned to requirements-lock.txt: the decoded, resized and corrupted pixels depend on these versions
+# (Pillow: JPEG decode, resize, JPEG corruption; OpenCV: Gaussian/motion blur), so every machine that
+# evaluates must have the same ones. scripts/verify_data.py checks the result against the suite fingerprint.
+pillow==13.0.0
+opencv-python-headless==5.0.0.93
 scikit-learn             # macro-F1, confusion matrix
 scikit-image             # PSNR/SSIM for severity calibration
 imagehash                # perceptual hash for near-duplicate audit

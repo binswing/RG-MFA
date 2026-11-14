@@ -1,0 +1,2 @@
+class_0/image.jpg
+class_1/image.jpg

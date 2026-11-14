@@ -2,4 +2,17 @@
 % - Synthetic corruptions only; one dataset; one backbone; 3 seeds; no geographic/sensor shift.
 \section{Limitations}
 \label{sec:limitations}
-TODO.
+Synthetic corruptions do not establish generalization across all sensors,
+geographic regions or physical atmospheric conditions. In particular, a uniform
+haze veil is a simplified image transform, and motion blur is related to a seen
+blur family. One dataset/backbone and a small number of training seeds limit
+external validity and statistical precision. Cross-layer agreement is not a
+calibrated reliability probability; dissimilar features may carry useful
+complementary information. Two-view training and learned fusion may add compute
+or trade clean quality for corruption performance.
+
+This phase-1 scaffold has no trained-model results, and several dataset/training
+modules on the integration base are still unimplemented. Its passing evaluation
+tests establish software behavior on artificial fixtures, not the research
+hypothesis. Novelty, statistical support and efficiency claims require the later
+experiments and a verified comparison with prior work.

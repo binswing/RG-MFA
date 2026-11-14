@@ -1,0 +1,15 @@
+a,b,split_a,split_b,class_a,class_b,hamming,kind,cross_split,same_class,pixel_mae,transform,likely_duplicate,excluded_a,excluded_b
+palace/palace_224.jpg,palace/palace_439.jpg,test,train,palace,palace,0,exact,True,True,0.000,identity,True,True,False
+airport/airport_243.jpg,airport/airport_397.jpg,val,train,airport,airport,0,exact,True,True,0.000,identity,True,True,False
+airport/airport_361.jpg,airport/airport_509.jpg,val,train,airport,airport,0,exact,True,True,0.000,identity,True,True,False
+industrial_area/industrial_area_273.jpg,industrial_area/industrial_area_503.jpg,train,val,industrial_area,industrial_area,0,near,True,True,0.205,rot90,True,False,True
+dense_residential/dense_residential_175.jpg,dense_residential/dense_residential_638.jpg,test,val,dense_residential,dense_residential,0,near,True,True,6.917,rot270,True,True,False
+island/island_142.jpg,island/island_345.jpg,train,val,island,island,2,near,True,True,2.096,identity,True,False,True
+sea_ice/sea_ice_533.jpg,storage_tank/storage_tank_277.jpg,test,train,sea_ice,storage_tank,4,near,True,False,51.718,flip_tb,False,False,False
+airport/airport_118.jpg,airport/airport_315.jpg,train,train,airport,airport,0,exact,False,True,0.000,identity,True,False,False
+airport/airport_050.jpg,airport/airport_420.jpg,val,val,airport,airport,0,exact,False,True,0.000,identity,True,False,False
+palace/palace_595.jpg,palace/palace_669.jpg,train,train,palace,palace,0,exact,False,True,0.000,identity,True,False,False
+airport/airport_064.jpg,airport/airport_527.jpg,train,train,airport,airport,0,exact,False,True,0.000,identity,True,False,False
+airport/airport_289.jpg,airport/airport_635.jpg,train,train,airport,airport,0,exact,False,True,0.000,identity,True,False,False
+mountain/mountain_111.jpg,mountain/mountain_324.jpg,train,train,mountain,mountain,0,near,False,True,0.006,identity,True,False,False
+industrial_area/industrial_area_352.jpg,industrial_area/industrial_area_649.jpg,train,train,industrial_area,industrial_area,0,near,False,True,0.201,rot270,True,False,False
