@@ -1,7 +1,8 @@
 """Grid of every family x level on a few VAL images + PSNR/SSIM table + suite fingerprint.
 
-Use it to calibrate severities (levels of different families should hurt comparably) and
-write the fingerprint into configs/corruptions/eval_suite.yaml at the design freeze.
+Use it for the model-free half of the severity calibration (docs/protocol.md section 2: levels of
+different families should hurt comparably; for unseen families PSNR/SSIM + this grid are the only
+evidence before the freeze) and to write the fingerprint into configs/corruptions/eval_suite.yaml at the freeze.
 PSNR/SSIM only describe the corruption itself (no model is involved), so previewing the unseen
 families here does not break the "no unseen evaluation before the freeze" rule.
 

@@ -23,7 +23,15 @@ Items marked **(proposed)** are defaults from the plan review: confirm or change
 - Unseen (eval only): `motion_blur`, `haze`, plus **(proposed)** one family of a *different* type (pixelate, contrast or fractal fog). Motion blur alone is weak evidence because it is also a blur.
 - Eval levels: `configs/corruptions/eval_suite.yaml`, version `1`, fingerprint `<fill>`.
 - Training samples continuous severities (`train_seen.yaml`), not the exact eval levels.
-- Severity calibration: PSNR/SSIM and B0 val accuracy per family × level (`scripts/preview_corruptions.py`), done before the freeze.
+- Severity calibration **(proposed)**, done before the freeze. The two groups are calibrated differently because no model is
+  evaluated on an unseen family before the freeze (§4):
+  - **Seen families:** PSNR/SSIM (`scripts/preview_corruptions.py`) plus B0's val accuracy per family × level. Aim: at each
+    level L1–L3 the three seen families cost B0 a similar amount of accuracy. Only B0 is used, only to set levels, never to compare methods.
+  - **Unseen families:** PSNR/SSIM and a visual check of the preview grid only, with no model accuracy. Aim: each level falls in the
+    seen families' range at the same level. When PSNR and SSIM disagree (haze is mostly contrast loss: low PSNR, high SSIM),
+    record which one decided. Unseen accuracy is first computed after the freeze.
+  - The levels are fixed at the freeze. Changing one later needs a new suite `version` and a `decisions.md` entry. An unseen level
+    changed after its accuracy was seen is a post-hoc change: report the results of both suite versions.
 
 ## 3. Endpoints
 
