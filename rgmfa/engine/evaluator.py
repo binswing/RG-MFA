@@ -25,6 +25,7 @@ from rgmfa.metrics import classification_metrics
 
 
 REPO = Path(__file__).resolve().parents[2]
+SPLITS_DIR = REPO / "data" / "splits"  # TV2's committed classes.txt and <split>.txt lists
 FIELDS = ("image_id", "y_true", "y_pred", "condition", "level_idx")
 
 
@@ -245,6 +246,17 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def _portable_path(path) -> str:
+    """Path as written into reports: repo-relative POSIX inside the repo, otherwise only the file name.
+    Reports are committed, so absolute paths would leak user names and differ between machines;
+    the sha256 stored next to each path identifies the file content."""
+    resolved = Path(path).resolve()
+    try:
+        return resolved.relative_to(REPO).as_posix()
+    except ValueError:
+        return resolved.name
+
+
 def read_split(path, class_names):
     """TV2 split format: class/image.jpg ID per line, labels from classes.txt."""
     labels = {}
@@ -267,6 +279,11 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
 
     Checkpoint argument records provenance if present; this CSV path never loads
     weights. Dataset/model assembly awaits TV2/TV3's implementations.
+
+    Real data is always checked image by image against a split list (default
+    data/splits/<split>.txt), so a run that skipped images cannot be scored as
+    complete or produce a selection score. Synthetic smoke data is checked only
+    when a manifest is passed explicitly.
     """
     if split not in ("val", "test") or data_kind not in ("real", "synthetic_smoke"):
         raise ValueError("Invalid split or data kind")
@@ -278,7 +295,7 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     include_unseen = include_unseen or split == "test"
     run = Path(run_dir)
     suite_path = Path(suite_path or REPO / "configs/corruptions/eval_suite.yaml")
-    classes_path = Path(classes_path or REPO / "data/splits/classes.txt")
+    classes_path = Path(classes_path or SPLITS_DIR / "classes.txt")
     predictions_path = Path(predictions_path or run / f"predictions_{split}.csv")
     if not predictions_path.is_file():
         raise ValueError("Phase-1 evaluator needs --predictions CSV. TV2/TV3 checkpoint/data assembly is pending; use evaluate_model with supplied model/loaders.")
@@ -286,10 +303,14 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     class_names = classes_path.read_text(encoding="utf-8-sig").splitlines()
     if len(class_names) != 45:
         raise ValueError("RESISC45 evaluation needs exactly 45 class names in checkpoint order")
-    if split == "test":
-        manifest_path = manifest_path or REPO / "data/splits/test.txt"
-        if not suite.get("fingerprint"):
-            raise ValueError("Final test needs the reviewed corruption suite fingerprint")
+    if split == "test" and not suite.get("fingerprint"):
+        raise ValueError("Final test needs the reviewed corruption suite fingerprint")
+    canonical_manifest = SPLITS_DIR / f"{split}.txt"
+    if manifest_path is None and data_kind == "real":
+        if not canonical_manifest.is_file():
+            raise ValueError(f"Real {split} evaluation needs the split list {_portable_path(canonical_manifest)} "
+                             "(TV2) or --manifest, so that every image is checked as scored")
+        manifest_path = canonical_manifest
     manifest = read_split(manifest_path, class_names) if manifest_path else None
     with predictions_path.open(newline="", encoding="utf-8-sig") as stream:
         rows = list(csv.DictReader(stream))
@@ -299,7 +320,10 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     metadata = {"created_utc": datetime.now(timezone.utc).isoformat(), "split": split,
                 "data_kind": data_kind, "run_id": run.name, "design_frozen": frozen,
                 "checkpoint_inference": False,
-                "checkpoint_sha256": file_sha256(checkpoint_path) if checkpoint_path.is_file() else None}
+                "checkpoint_sha256": file_sha256(checkpoint_path) if checkpoint_path.is_file() else None,
+                "image_coverage_checked": manifest is not None,
+                "split_list_canonical": (manifest_path is not None and
+                                         Path(manifest_path).resolve() == canonical_manifest.resolve())}
     metadata["python"] = platform.python_version()
     metadata["packages"] = {}
     for package in ("numpy", "torch", "torchvision", "scikit-learn", "PyYAML"):
@@ -315,9 +339,9 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
         metadata["code_dirty"] = bool(status.stdout.strip()) if status.returncode == 0 else None
     for name, path in (("predictions", predictions_path), ("suite", suite_path),
                        ("classes", classes_path), ("split_list", manifest_path)):
-        metadata[name] = {"path": str(Path(path).resolve()), "sha256": file_sha256(path)} if path else None
+        metadata[name] = {"path": _portable_path(path), "sha256": file_sha256(path)} if path else None
     for name in ("config.yaml", "meta.json"):
         path = run / name
-        metadata[name] = {"path": str(path.resolve()), "sha256": file_sha256(path)} if path.is_file() else None
+        metadata[name] = {"path": _portable_path(path), "sha256": file_sha256(path)} if path.is_file() else None
     write_reports(report, rows, run, split, metadata)
     return report

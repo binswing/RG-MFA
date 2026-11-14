@@ -82,7 +82,7 @@ python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predi
 
 The sample IDs/classes/predictions are artificial software fixtures, not RESISC45 measurements or B0/P results. It covers only clean and noise L1, so the report is partial and cannot be used for selection or research tables. Use a new output run directory on each invocation. The CLI keeps scores as fractions in JSON and percent in CSV, plus paired NPZ predictions. In this phase `--checkpoint` records provenance only; it does not load weights.
 
-CSV columns are `image_id,y_true,y_pred,condition,level_idx`; levels are **0,1,2**, clean **-1**. Class IDs come from the ordered 45-line `classes.txt`. Pre-freeze validation excludes unseen families. `--include-unseen` and test require an actual design-freeze decision; the commented example does not unlock them. A complete final test also needs the reviewed suite fingerprint and the actual test split list.
+CSV columns are `image_id,y_true,y_pred,condition,level_idx`; levels are **0,1,2**, clean **-1**. Class IDs come from the ordered 45-line `classes.txt`. Pre-freeze validation excludes unseen families. `--include-unseen` and test require an actual design-freeze decision; the commented example does not unlock them. A complete final test also needs the reviewed suite fingerprint. Real-data evaluation of either split checks every image against `data/splits/<split>.txt` (or `--manifest`) and refuses to run without a split list, so a run that skipped images cannot produce a selection score. Paths in the reports are repo-relative (files outside the repo keep only their name, next to their SHA256).
 
 Generate fresh blank tables in a separate directory (the checked-in templates already exist):
 

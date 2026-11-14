@@ -172,3 +172,44 @@ def test_csv_cli_smoke_is_runnable_from_repo_root_and_test_is_guarded(tmp_path):
     result = subprocess.run(command + ["--split", "test"], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode != 0
     assert "DESIGN FREEZE" in result.stderr
+
+
+def _real_val(tmp_path, monkeypatch, split_ids):
+    """Real-data val evaluation of two perfect clean+seen predictions against a temporary split dir."""
+    splits = tmp_path / "splits"
+    splits.mkdir()
+    if split_ids is not None:
+        (splits / "val.txt").write_text("\n".join(split_ids) + "\n", encoding="utf-8")
+    monkeypatch.setattr(E, "SPLITS_DIR", splits)
+    predictions = tmp_path / "predictions.csv"
+    with predictions.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(E.FIELDS))
+        writer.writeheader()
+        writer.writerows(rows_for(E.load_suite(SUITE)))
+    return lambda: E.evaluate(tmp_path / "run", "val", predictions_path=predictions,
+                              classes_path=ROOT / "examples/tv4/classes.txt")
+
+
+def test_real_val_without_split_list_is_refused(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="split list"):
+        _real_val(tmp_path, monkeypatch, None)()
+    assert not (tmp_path / "run/eval_val.json").exists()
+
+
+def test_real_val_with_unscored_images_is_refused(tmp_path, monkeypatch):
+    evaluate = _real_val(tmp_path, monkeypatch, [f"class_{i}/image.jpg" for i in range(3)])  # 3 listed, 2 scored
+    with pytest.raises(ValueError, match="split manifest"):
+        evaluate()
+
+
+def test_real_val_checks_default_split_list_and_writes_portable_paths(tmp_path, monkeypatch):
+    report = _real_val(tmp_path, monkeypatch, [f"class_{i}/image.jpg" for i in range(2)])()
+    assert report["summary"]["selection_score"] == 1
+    meta = json.loads((tmp_path / "run/eval_val.json").read_text(encoding="utf-8"))["metadata"]
+    assert meta["image_coverage_checked"] and meta["split_list_canonical"]
+    assert meta["classes"]["path"] == "examples/tv4/classes.txt"
+    assert meta["suite"]["path"] == "configs/corruptions/eval_suite.yaml"
+    assert meta["predictions"]["path"].endswith("predictions.csv")
+    paths = [entry["path"] for entry in meta.values() if isinstance(entry, dict) and "path" in entry]
+    assert len(paths) == 4
+    assert all(not Path(p).is_absolute() and ":" not in p and "\\" not in p for p in paths)

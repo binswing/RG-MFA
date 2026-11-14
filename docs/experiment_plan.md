@@ -45,7 +45,7 @@ Use the same split, pretrained weights, preprocessing, optimizer/scheduler polic
 
 Expected RESISC45: 31,500 RGB images, 45 classes, 700/class; split 18,900/6,300/6,300 according to the selected TorchGeo lists. These counts require TV2's audit. `data/splits/classes.txt` is authoritative for class ID order. Each split file contains one `class/image.jpg` per line. Do not hardcode a new class order in the evaluator.
 
-TV2 must confirm access/license, duplicate/near-duplicate policy, label mapping, split SHA256 and preprocessing. If duplicates are excluded according to a rule fixed before testing, the actual evaluation manifest changes and the removed count must be reported. The evaluator checks exact IDs/labels against the supplied manifest; it does not assume a hardcoded count after exclusions.
+TV2 must confirm access/license, duplicate/near-duplicate policy, label mapping, split SHA256 and preprocessing. If duplicates are excluded according to a rule fixed before testing, the actual evaluation manifest changes and the removed count must be reported. For real data the evaluator checks exact IDs/labels against the split list (default `data/splits/<split>.txt`, required for val and test alike); it does not assume a hardcoded count after exclusions.
 
 The YAML currently contains:
 

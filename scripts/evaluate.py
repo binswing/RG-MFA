@@ -20,7 +20,8 @@ def main() -> None:
     p.add_argument("--checkpoint", default="best.pt", help="CSV provenance only; weights are not loaded")
     p.add_argument("--predictions", help="CSV; default: <run>/predictions_<split>.csv")
     p.add_argument("--classes", default=None, help="Ordered classes.txt (45 labels)")
-    p.add_argument("--manifest", default=None, help="TV2 split list; required for final test")
+    p.add_argument("--manifest", default=None,
+                   help="split list to check every image against; real data defaults to data/splits/<split>.txt")
     p.add_argument("--suite", default=None)
     p.add_argument("--include-unseen", action="store_true", help="Post-freeze only")
     p.add_argument("--allow-partial", action="store_true", help="Validation smoke only")
