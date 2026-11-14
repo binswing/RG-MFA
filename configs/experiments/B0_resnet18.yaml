@@ -1,0 +1,4 @@
+_base_: ../base.yaml
+name: B0            # plain ResNet-18, clean training only
+model: {fusion: layer4}
+train: {two_view: false, corruption: null, consistency_lambda: 0.0}

@@ -1,0 +1,15 @@
+# Install the CUDA build of torch/torchvision FIRST (command from pytorch.org/get-started),
+# then `pip install -e ".[dev]"`. After the environment works: `pip freeze > requirements-lock.txt`
+# and commit the lock file (the paper must state exact versions).
+torch>=2.2
+torchvision>=0.17
+numpy
+pillow
+opencv-python-headless   # gaussian/motion blur, fast resize
+scikit-learn             # macro-F1, confusion matrix
+scikit-image             # PSNR/SSIM for severity calibration
+imagehash                # perceptual hash for near-duplicate audit
+pandas
+pyyaml
+matplotlib
+tqdm

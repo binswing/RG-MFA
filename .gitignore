@@ -1,0 +1,35 @@
+# --- data & weights: never commit (CC BY-NC data; large binaries) ---
+data/raw/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+# runs/<run_id>/ keeps small config/log/metrics files; weights and big prediction dumps stay local
+runs/**/*.npz
+runs/**/tb/
+
+# --- python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- latex build ---
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.fdb_latexmk
+paper/*.fls
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

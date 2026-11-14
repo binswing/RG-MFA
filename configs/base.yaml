@@ -1,0 +1,52 @@
+# Shared defaults (plan §9). Experiment files set `_base_: ../base.yaml` and override only what differs.
+# Values are starting points - pilot on the real GPU, then FREEZE at the design-freeze milestone.
+data:
+  root: data/raw/NWPU-RESISC45
+  splits_dir: data/splits          # train.txt / val.txt / test.txt / classes.txt (committed)
+  num_classes: 45
+  image_size: 224
+  resize_policy: resize            # 256 -> 224 full-image resize (no center crop); same for every model
+  normalize: imagenet              # ImageNet mean/std for the pretrained backbone; nothing is fit on data
+  train_fraction: 1.0              # 0.25 / 0.5 for data-scarcity runs (stratified + seeded); val/test always full
+  num_workers: 4                   # Windows: workers use spawn -> keep transforms picklable
+
+augment:                           # label-preserving for nadir aerial scenes; identical for all configs
+  hflip: true
+  vflip: true
+  rot90: true
+
+model:
+  backbone: resnet18
+  weights: IMAGENET1K_V1
+  fusion: layer4                   # layer4 | layer4_proj | uniform | concat | gate | agreement_gate
+  latent_dim: 128
+  gate_hidden: 128
+  agreement: leave_one_out         # leave_one_out | mean_incl_self (plan's original formula)
+
+train:
+  two_view: false                  # true -> (clean, corrupted) views of each image in one batch
+  corruption: null                 # configs/corruptions/train_seen.yaml for B1..P
+  consistency_lambda: 0.0
+  epochs: 25                       # fixed length; cosine schedule runs to the end
+  early_stopping: null             # don't cut a cosine schedule short; keep the best-on-val checkpoint instead
+  batch_size: 32                   # images per view; a 4 GB GPU probably needs 16 + grad_accum 2
+  grad_accum: 1
+  optimizer: adamw
+  lr_backbone: 1.0e-4
+  lr_head: 5.0e-4
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 1
+  amp: true
+  resume: true                     # Kaggle/Colab sessions get killed; save last.pt every epoch
+
+select:
+  # One scalar, fixed before any run. Unseen families are NEVER used for selection.
+  metric: mean_clean_and_seen_val_acc
+
+eval:
+  suite: configs/corruptions/eval_suite.yaml
+  batch_size: 128
+  save_predictions: true           # per image_id x condition -> paired stats (McNemar / bootstrap)
+
+seeds: [42, 123, 2026]

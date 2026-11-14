@@ -1,0 +1,8 @@
+# Training-time corruptions: SEEN families only (plan §6).
+# Severities are drawn from CONTINUOUS ranges rather than the exact eval levels, so the "seen"
+# test numbers do not just measure memorised settings. Freeze together with eval_suite.yaml.
+apply_to: second_view              # the clean view is never corrupted
+families:                          # one family drawn uniformly per image
+  gaussian_noise: {sigma: [0.02, 0.12]}       # on [0,1] RGB, clamp, then quantise to uint8
+  gaussian_blur:  {sigma: [0.5, 2.4]}         # pixels at 224 x 224
+  jpeg:           {quality: [20, 90]}         # PIL encoder, 4:2:0 subsampling (record version)

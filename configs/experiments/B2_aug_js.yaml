@@ -1,0 +1,8 @@
+_base_: ../base.yaml
+name: B2            # robust baseline: augmentation + JS consistency
+model: {fusion: layer4}
+train:
+  two_view: true
+  corruption: configs/corruptions/train_seen.yaml
+  consistency_lambda: 4.0          # PLACEHOLDER - pick from lambda_grid on val (seen only), then reuse for A0..P
+  lambda_grid: [1.0, 4.0, 12.0]    # JS <= ln2; the plan's {0.1, 0.5} barely moves the loss (AugMix used 12)

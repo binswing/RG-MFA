@@ -1,0 +1,5 @@
+_base_: ../base.yaml
+name: B1            # corruption augmentation, CE on BOTH views, no JS.
+# Same two-view batch as B2 => B1 -> B2 isolates the consistency term (same forward budget).
+model: {fusion: layer4}
+train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 0.0}

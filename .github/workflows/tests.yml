@@ -1,0 +1,15 @@
+# CPU-only CI. Tests must not need the dataset or pretrained weights
+# (models are built with weights=None; dataset tests skip when data/splits is empty).
+name: tests
+on: [push, pull_request]
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev]"
+      - run: pytest -q

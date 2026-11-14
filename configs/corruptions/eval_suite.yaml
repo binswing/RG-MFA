@@ -1,0 +1,19 @@
+# Frozen evaluation suite (plan §6). After the design freeze any change => bump `version`,
+# re-run every model, and log it in docs/decisions.md. `fingerprint` is written by
+# scripts/preview_corruptions.py so every machine can check that it produces identical images.
+version: 1
+seed: 2026
+fingerprint: null
+apply_at: after_resize_224         # uint8 HxWx3 in, uint8 out; normalisation happens afterwards
+rng: sha256(image_id|family|level|seed)   # see rgmfa.data.corruptions.rng_for - never Python hash()
+
+families:
+  gaussian_noise: {group: seen,   param: sigma,   levels: [0.03, 0.07, 0.12]}
+  gaussian_blur:  {group: seen,   param: sigma,   levels: [0.8, 1.6, 2.4]}
+  jpeg:           {group: seen,   param: quality, levels: [80, 50, 20]}
+  motion_blur:    {group: unseen, param: kernel,  levels: [5, 9, 15], angle: per_image_rng}
+  haze:           {group: unseen, param: opacity, levels: [0.10, 0.25, 0.40], airlight: [0.8, 0.8, 0.8]}
+  # Recommended extra unseen family from a DIFFERENT corruption type: motion blur is a blur,
+  # like the seen Gaussian blur, so it says little about generalisation. Pick ONE before the freeze:
+  # contrast, pixelate, or plasma-fractal fog/cloud (spatially varying haze).
+  # pixelate: {group: unseen, param: factor, levels: [0.6, 0.45, 0.3]}
