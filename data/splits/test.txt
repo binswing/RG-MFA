@@ -1616,7 +1616,6 @@ dense_residential/dense_residential_156.jpg
 dense_residential/dense_residential_162.jpg
 dense_residential/dense_residential_164.jpg
 dense_residential/dense_residential_168.jpg
-dense_residential/dense_residential_175.jpg
 dense_residential/dense_residential_181.jpg
 dense_residential/dense_residential_182.jpg
 dense_residential/dense_residential_184.jpg
@@ -3810,7 +3809,6 @@ palace/palace_191.jpg
 palace/palace_197.jpg
 palace/palace_203.jpg
 palace/palace_216.jpg
-palace/palace_224.jpg
 palace/palace_226.jpg
 palace/palace_241.jpg
 palace/palace_244.jpg

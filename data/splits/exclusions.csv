@@ -1,0 +1,7 @@
+image_id,source_split,duplicate_of,duplicate_split,kind,hamming,transform,pixel_mae
+airport/airport_243.jpg,val,airport/airport_397.jpg,train,exact,0,identity,0.000
+airport/airport_361.jpg,val,airport/airport_509.jpg,train,exact,0,identity,0.000
+dense_residential/dense_residential_175.jpg,test,dense_residential/dense_residential_638.jpg,val,near,0,rot270,6.917
+industrial_area/industrial_area_503.jpg,val,industrial_area/industrial_area_273.jpg,train,near,0,rot90,0.205
+island/island_345.jpg,val,island/island_142.jpg,train,near,2,identity,2.096
+palace/palace_224.jpg,test,palace/palace_439.jpg,train,exact,0,identity,0.000

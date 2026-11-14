@@ -2,29 +2,27 @@
 
 Uses the TorchGeo RESISC45 split lists (Neumann et al., 60/20/20 = 18,900 / 6,300 / 6,300).
 Fails loudly unless there are exactly 31,500 images, 45 classes and 700 images per class.
+If data/splits/exclusions.csv exists (written by scripts/audit_dataset.py --write-exclusions and
+reviewed by a human), its val/test images are removed from the lists and marked split=excluded in
+the manifest. Raw images are never touched.
+
+Only TV2 regenerates the splits (then commits them). Everyone else runs --check or scripts/verify_data.py.
 
 Owner: TV2.  Usage:
     python scripts/prepare_splits.py --root data/raw/NWPU-RESISC45
     python scripts/prepare_splits.py --root data/raw/NWPU-RESISC45 --check   # verify, write nothing
 """
 import argparse
+import shutil
 import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
 
-from rgmfa.data.splits import (SPLITS, build_manifest, class_of, file_sha256, read_lines, write_lines,
-                               write_manifest)
+from rgmfa.data.splits import (SOURCE_SHA256, SPLITS, build_manifest, class_of, file_sha256, read_exclusions,
+                               read_lines, write_lines, write_manifest, write_sha256sums)
 
-# SHA256 published in torchgeo/datasets/resisc45.py (HF mirror isaaccorley/resisc45 @ 883edc0).
-TORCHGEO_SHA256 = {
-    "NWPU-RESISC45.zip": "beeecd0b63656290ae6d65cf7763185b0c1c4c54a753ef8088d6fba3faaf1f53",
-    "resisc45-train.txt": "ecfa963be4d85eac83665f8be8634abcb4fe6f3546472cc0e87999e2cab4449b",
-    "resisc45-val.txt": "08d81f642526bec240589000af7f49a47e8d071a6e7925b0f36246a78ab64342",
-    "resisc45-test.txt": "e0927e80130b47317a2f18520d98382b6fc56f0d3edd3345140f7d02267c3805",
-}
 EXPECTED = {"classes": 45, "per_class": 700, "total": 31500, "train": 18900, "val": 6300, "test": 6300}
-OUTPUTS = ("classes.txt", "manifest.csv", "test.txt", "train.txt", "val.txt")
 
 
 def fail(msg: str) -> None:
@@ -32,7 +30,7 @@ def fail(msg: str) -> None:
 
 
 def check_source_checksums(lists_dir: Path) -> None:
-    for name, expected in TORCHGEO_SHA256.items():
+    for name, expected in SOURCE_SHA256.items():
         p = lists_dir / name
         if not p.is_file():
             print(f"  [skip] {name}: not present")
@@ -60,6 +58,21 @@ def scan_images(root: Path) -> dict[str, list[str]]:
     if total != EXPECTED["total"]:
         fail(f"{total} images, expected {EXPECTED['total']}")
     return files
+
+
+def check_exclusions(excl, source_split: dict[str, str]) -> None:
+    """Exclusions may only remove val/test images that have a duplicate in another split."""
+    if excl["image_id"].duplicated().any():
+        fail("exclusions.csv lists an image twice")
+    for r in excl.itertuples(index=False):
+        if r.image_id not in source_split or r.duplicate_of not in source_split:
+            fail(f"exclusions.csv: unknown image {r.image_id} or {r.duplicate_of}")
+        if r.source_split != source_split[r.image_id]:
+            fail(f"exclusions.csv: {r.image_id} is in {source_split[r.image_id]}, not {r.source_split}")
+        if r.source_split == "train":
+            fail(f"exclusions.csv: {r.image_id} is a train image; the rule only removes val/test images")
+        if source_split[r.duplicate_of] == r.source_split or r.duplicate_split != source_split[r.duplicate_of]:
+            fail(f"exclusions.csv: {r.image_id}'s duplicate {r.duplicate_of} must be in a different split")
 
 
 def main() -> None:
@@ -99,14 +112,21 @@ def main() -> None:
     if union != all_ids:
         fail(f"{len(all_ids - union)} images are in no split")
 
-    per_class = {s: Counter(class_of(i) for i in splits[s]) for s in SPLITS}
-    for s in SPLITS:
-        counts = sorted(set(per_class[s].values()))
-        print(f"  {s:5s}: {len(splits[s]):6d} images, per class min/max {counts[0]}/{counts[-1]}")
-
     out = Path(a.out)
+    excl = read_exclusions(out)
+    check_exclusions(excl, {i: s for s in SPLITS for i in splits[s]})
+    excluded = set(excl["image_id"])
+    for s in SPLITS:
+        before = len(splits[s])
+        splits[s] = [i for i in splits[s] if i not in excluded]
+        per_class = Counter(class_of(i) for i in splits[s])
+        print(f"  {s:5s}: {len(splits[s]):6d} images ({before - len(splits[s])} excluded), "
+              f"per class min/max {min(per_class.values())}/{max(per_class.values())}")
+
     target = Path(tempfile.mkdtemp(prefix="splits_check_")) if a.check else out
     target.mkdir(parents=True, exist_ok=True)
+    if a.check and (out / "exclusions.csv").is_file():
+        shutil.copy2(out / "exclusions.csv", target / "exclusions.csv")
     write_lines(target / "classes.txt", classes)
     for s in SPLITS:
         write_lines(target / f"{s}.txt", splits[s])
@@ -117,16 +137,18 @@ def main() -> None:
     if len(bad):
         fail(f"{len(bad)} images failed to decode, e.g. {bad[['image_id', 'error']].head(3).values.tolist()}")
     write_manifest(df, target / "manifest.csv")
-    sums = [f"{file_sha256(target / n)}  {n}" for n in OUTPUTS]
-    write_lines(target / "SHA256SUMS", sums)
+    names = ["classes.txt", "manifest.csv", *(f"{s}.txt" for s in SPLITS)]
+    if (target / "exclusions.csv").is_file():
+        names.append("exclusions.csv")
+    sums = write_sha256sums(target, names)
 
     if a.check:
-        diff = [n for n in (*OUTPUTS, "SHA256SUMS")
+        diff = [n for n in (*names, "SHA256SUMS")
                 if not (out / n).is_file() or (out / n).read_bytes() != (target / n).read_bytes()]
         print("CHECK:", "identical to " + str(out) if not diff else f"DIFFERENT files: {diff} (rebuilt in {target})")
         sys.exit(1 if diff else 0)
 
-    print(f"Wrote {out}/: {', '.join((*OUTPUTS, 'SHA256SUMS'))}")
+    print(f"Wrote {out}/: {', '.join((*sorted(names), 'SHA256SUMS'))}")
     print("\n".join("  " + s for s in sums))
     print(f"manifest.csv sha256 (-> docs/protocol.md section 1): {file_sha256(out / 'manifest.csv')}")
 

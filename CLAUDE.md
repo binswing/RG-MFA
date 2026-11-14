@@ -9,7 +9,7 @@ the pre-registered evaluation rules. Read them before changing protocol-related 
 | Role | Owns |
 |---|---|
 | TV1 Research lead / model | `rgmfa/models/{fusion,multiscale}.py`, `docs/novelty_matrix.md` |
-| **TV2 Dataset & corruption** | `rgmfa/data/*`, `scripts/{prepare_splits,audit_dataset,preview_corruptions}.py`, `data/`, `configs/corruptions/` |
+| **TV2 Dataset & corruption** | `rgmfa/data/*`, `scripts/{download_data,verify_data,prepare_splits,audit_dataset,preview_corruptions}.py`, `data/`, `configs/corruptions/` |
 | TV3 Training / baseline | `rgmfa/models/{backbone,baseline}.py`, `rgmfa/losses.py`, `rgmfa/engine/trainer.py`, `rgmfa/utils/*`, env |
 | TV4 Evaluation / paper | `rgmfa/metrics.py`, `rgmfa/engine/evaluator.py`, `scripts/{evaluate,aggregate_results,stats}.py`, `paper/` |
 
@@ -33,8 +33,15 @@ the pre-registered evaluation rules. Read them before changing protocol-related 
 
 ## Data-layer contract (what other members code against)
 - Image ID = `"<class>/<class>_<nnn>.jpg"`. Labels are line indices of `data/splits/classes.txt` (45 sorted names).
-- `data/splits/{train,val,test}.txt` are sorted, LF, one ID per line. `manifest.csv` = `image_id,class,split,sha256,phash`.
-  `SHA256SUMS` covers all five files. `runlog` logs `sha256(manifest.csv)`, and `.gitattributes` forces LF so that the hash is OS-independent.
+- `data/splits/{train,val,test}.txt` are sorted, LF, one ID per line, with **18,900 / 6,296 / 6,298** images.
+  These are TorchGeo's lists minus `exclusions.csv` (6 cross-split duplicates; the later-split member is dropped, train never changes).
+  `manifest.csv` = `image_id,class,split,sha256,phash` over all 31,500 images (`split=excluded` for the six).
+  `SHA256SUMS` covers the six files. **Data version = sha256(manifest.csv) = `8623eb00…a31e`**, which `runlog` logs. `.gitattributes` forces LF.
+  Never hard-code 6,300: read the lists.
+- Consistency across machines: raw images are read-only and come only from the pinned TorchGeo source (`scripts/download_data.py`).
+  `data/splits/` comes from git, and only TV2 regenerates it. `scripts/verify_data.py` checks a machine, and `RESISC45` refuses split files
+  that don't match `SHA256SUMS`. Changing the data means updating `exclusions.csv`, then running prepare_splits, audit and verify,
+  then committing along with a decisions.md entry.
 - `RESISC45(root, split, ...)` item: `{"image": float[3,224,224] (ImageNet-normalised), "label": int, "image_id": str}`, plus `"image_aug"` when `two_view=True`.
 - Pipeline: decode → resize 256→224 (PIL bilinear, no crop) → [train: hflip/vflip/rot90] → [corruption, uint8 in/out] → normalise.
   The corrupted view shares the clean view's geometry.
@@ -42,8 +49,8 @@ the pre-registered evaluation rules. Read them before changing protocol-related 
   `condition_datasets(...)` returns `{(family, level_idx): dataset}` for `evaluate_model`. It is seen-only unless unseen is requested explicitly.
 
 ## TV2 status (update when something changes)
-**Phase 1 (Giai đoạn 1): done on 2026-11-14** and committed on the local branch `tv2/phase1-data`, which is based on the integration base
-and has no upstream. **Not pushed, no PR yet**: the user decides.
+**Phase 1 (Giai đoạn 1): done on 2026-11-14.** Branch `tv2/phase1-data` is based on the integration base and was
+pushed to `origin/tv2/phase1-data` on 2026-11-15. **No PR yet**: open one into `tv3/phase1-env-baseline` when the user asks.
 - [x] Data from the TorchGeo mirror; zip + split lists match TorchGeo's SHA256 (`data/README.md` has the hashes).
 - [x] `data/splits/` built with `scripts/prepare_splits.py`. `--check` rebuild is byte-identical. manifest sha256 `98711fa6…488e`.
 - [x] Audit (`scripts/audit_dataset.py` → `results/tables/dataset_audit.md`): 31,500 images, 45×700, 0 decode failures,
@@ -57,8 +64,14 @@ and has no upstream. **Not pushed, no PR yet**: the user decides.
       The 16 remaining suite failures are TV1/TV3 `NotImplementedError` stubs (losses, fusion heads).
 - [x] Real DataLoader (B2 two-view, 4 spawn workers): ~409 img/s. `evaluate_model` accepts `condition_datasets` loaders.
 
+Follow-up (2026-11-15, second commit on `tv2/phase1-data`): **duplicate handling = drop the val/test copy** (the user chose this).
+The duplicate search now covers all 8 flips/rotations, which found 2 rotated copies that the plain pHash missed. MAE threshold is 10.
+6 images are excluded (4 val, 2 test). See `data/splits/exclusions.csv`, protocol §1 and decisions.md.
+Added `scripts/download_data.py` and `scripts/verify_data.py`, plus the `SHA256SUMS` guard in `RESISC45`. A fresh extraction of the pinned zip
+passes verify_data, and the `prepare_splits --check` rebuild is identical. 45 TV2 tests pass.
+
 **Open for the 20/11 review (bring the evidence, don't decide alone):**
-1. Duplicate policy: the proposed rule drops 4 val/test images (`docs/protocol.md` §1). If it is accepted, the dataset needs an exclusion list.
+1. The team should confirm the duplicate rule. It is already applied, and the 20/11 review is before any results exist.
 2. JPEG severities are too mild compared with the other families. q=80 lies above the source q≈75, and SSIM is 0.96/0.93/0.86 against blur's
    0.94/0.78/0.66. Candidate levels are around q=[60,30,10]. Calibrate with B0 val accuracy per condition (protocol §2) once B0 exists.
 3. Haze v1 is a uniform veil (pure contrast loss). Options: a spatially varying plasma-fractal haze and/or a different-type unseen

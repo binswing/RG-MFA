@@ -2,6 +2,16 @@
 
 Writes results/tables/dataset_audit.csv and a short report for docs/decisions.md.
 Re-decodes and re-hashes every image, so it doubles as "is my local copy identical to the manifest?"
+Near duplicates are searched over all 8 flips/rotations (training uses flips + rot90, so a rotated copy
+across splits leaks like an identical one); --no-dihedral restricts it to the plain pHash.
+
+Exclusion rule (docs/protocol.md section 1): for every likely duplicate pair across splits (exact sha256, or
+pHash distance <= --max-hamming and pixel MAE <= 10 after the best flip/rotation), the member in the LATER
+split (order train < val < test) is excluded from evaluation; train is never changed. Rotated copies are often
+resampled with a 1 px offset (MAE ~7), while pHash collisions between different scenes score ~50.
+--write-exclusions writes that proposal to data/splits/exclusions.csv. Always confirm it visually.
+Review results/figures/dataset_near_duplicates.png, then run prepare_splits.py and commit data/splits/.
+The audit exits with an error while a cross-split duplicate is not excluded.
 
 Outputs
     results/tables/dataset_audit.md           summary report (paste the key numbers into docs/decisions.md)
@@ -12,6 +22,7 @@ Outputs
 
 Owner: TV2.  Usage:
     python scripts/audit_dataset.py --max-hamming 4
+    python scripts/audit_dataset.py --write-exclusions     # then: prepare_splits.py, re-run the audit
 """
 import argparse
 import sys
@@ -20,11 +31,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from rgmfa.data.splits import (SPLITS, build_manifest, find_exact_duplicates, find_near_duplicates, load_classes,
-                               pixel_mae, read_manifest, read_split)
+from rgmfa.data.splits import (EXCLUSION_COLUMNS, SPLITS, build_manifest, find_exact_duplicates,
+                               find_near_duplicates, load_classes, pixel_mae, read_exclusions, read_manifest,
+                               read_split, write_exclusions)
 from rgmfa.data.transforms import IMAGENET_MEAN, IMAGENET_STD
 
-LIKELY_DUP_MAE = 5.0        # pixel MAE (0-255, 64x64 grey) below which a pHash pair is called a likely duplicate
+LIKELY_DUP_MAE = 10.0       # pixel MAE (0-255, 64x64 grey, best flip/rotation) below which a pair is a likely duplicate
+SPLIT_ORDER = {"train": 0, "val": 1, "test": 2}
 MAX_PIXEL_CHECKS = 20000    # pixel-check every candidate pair up to this many (cross-split pairs always)
 
 
@@ -75,12 +88,27 @@ def pairs_figure(root: Path, pairs: pd.DataFrame, path: Path, title: str, per_ro
             ax = axes[k // per_row, 2 * (k % per_row) + j]
             with Image.open(root / iid) as im:
                 ax.imshow(im.convert("RGB"))
-            head = f"d={r.hamming}  MAE={r.pixel_mae:.1f}" if j == 0 else ""
+            head = f"d={r.hamming}  MAE={r.pixel_mae:.1f}  {r.transform}" if j == 0 else ""
             ax.set_title(f"{head}\n{split}: {iid.split('/')[1]}", fontsize=6)
     fig.suptitle(title, fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=110)
     plt.close(fig)
+
+
+def propose_exclusions(cross: pd.DataFrame) -> pd.DataFrame:
+    """The rule: in every likely-duplicate pair across splits, exclude the member in the later split
+    (train < val < test). A val-test pair loses only its test member; train never changes."""
+    rows = []
+    for r in cross[cross["likely_duplicate"]].sort_values(["hamming", "pixel_mae"]).itertuples(index=False):
+        me, my_split, other, other_split = ((r.a, r.split_a, r.b, r.split_b)
+                                            if SPLIT_ORDER[r.split_a] > SPLIT_ORDER[r.split_b]
+                                            else (r.b, r.split_b, r.a, r.split_a))
+        rows.append({"image_id": me, "source_split": my_split, "duplicate_of": other,
+                     "duplicate_split": other_split, "kind": r.kind, "hamming": r.hamming,
+                     "transform": r.transform, "pixel_mae": f"{r.pixel_mae:.3f}"})
+    df = pd.DataFrame(rows, columns=EXCLUSION_COLUMNS)
+    return df.drop_duplicates("image_id", keep="first")
 
 
 def main() -> None:
@@ -93,28 +121,35 @@ def main() -> None:
     p.add_argument("--figures", default="results/figures")
     p.add_argument("--workers", type=int, default=None, help="processes for decoding (0 = serial)")
     p.add_argument("--show", type=int, default=24, help="max cross-split pairs in the review figure")
+    p.add_argument("--no-dihedral", action="store_true", help="plain pHash only (no flips/rotations)")
+    p.add_argument("--write-exclusions", action="store_true",
+                   help="write the rule's proposal to <splits-dir>/exclusions.csv (then run prepare_splits.py)")
     a = p.parse_args()
 
     root, splits_dir = Path(a.root), Path(a.splits_dir)
     tables, figures = Path(a.tables), Path(a.figures)
     tables.mkdir(parents=True, exist_ok=True)
     figures.mkdir(parents=True, exist_ok=True)
+    dihedral = not a.no_dihedral
     problems: list[str] = []
 
-    # ---- 1. split files vs manifest
+    # ---- 1. split files + exclusions vs manifest
     classes = load_classes(splits_dir)
     split_ids = {s: read_split(splits_dir, s) for s in SPLITS}
+    excl = read_exclusions(splits_dir)
     manifest = read_manifest(a.manifest)
-    from_lists = {(i, s) for s in SPLITS for i in split_ids[s]}
+    from_lists = {(i, s) for s in SPLITS for i in split_ids[s]} | {(i, "excluded") for i in excl["image_id"]}
     if set(zip(manifest["image_id"], manifest["split"])) != from_lists:
-        problems.append("manifest.csv does not match the split lists")
+        problems.append("manifest.csv does not match the split lists + exclusions.csv: re-run prepare_splits.py")
 
     # ---- 2. re-inspect every image
-    print(f"Decoding + hashing {len(manifest)} images ...")
-    df = build_manifest(root, splits_dir, workers=a.workers)
+    print(f"Decoding + hashing {len(manifest)} images{' (8 flips/rotations each)' if dihedral else ''} ...")
+    df = build_manifest(root, splits_dir, workers=a.workers, dihedral_hashes=dihedral)
     df = df.merge(manifest[["image_id", "sha256", "phash"]].rename(columns={"sha256": "sha256_manifest",
                                                                            "phash": "phash_manifest"}),
                   on="image_id", how="left")
+    source = dict(zip(excl["image_id"], excl["source_split"]))
+    df["source_split"] = [source.get(i, s) for i, s in zip(df["image_id"], df["split"])]
     n_bad = int((~df["ok"]).sum())
     sha_mismatch = df[df["sha256"] != df["sha256_manifest"]]
     phash_mismatch = df[df["ok"] & (df["phash"] != df["phash_manifest"])]
@@ -126,24 +161,44 @@ def main() -> None:
         if len(sub):
             problems.append(f"{len(sub)} images {name}, e.g. {sub['image_id'].head(3).tolist()}")
 
-    # ---- 3. duplicates
+    # ---- 3. duplicates (on the SOURCE split, so excluded images still show up with their twin)
     good = df[df["ok"]]
-    exact = find_exact_duplicates(good).assign(kind="exact")
-    near = find_near_duplicates(good, a.max_hamming, cross_split_only=False).assign(kind="near")
+    exact = find_exact_duplicates(good, split_col="source_split").assign(kind="exact")
+    near = find_near_duplicates(good, a.max_hamming, cross_split_only=False, split_col="source_split",
+                                dihedral_hashes=dihedral).assign(kind="near")
     near = near[~near.set_index(["a", "b"]).index.isin(exact.set_index(["a", "b"]).index)]
     pairs = pd.concat([exact, near], ignore_index=True)
     pairs["cross_split"] = pairs["split_a"] != pairs["split_b"]
     pairs["same_class"] = pairs["class_a"] == pairs["class_b"]
     check = pairs["cross_split"] | (len(pairs) <= MAX_PIXEL_CHECKS)
     print(f"Pixel-checking {int(check.sum())} candidate pairs ...")
-    pairs["pixel_mae"] = np.nan
-    pairs.loc[check, "pixel_mae"] = [pixel_mae(root / x, root / y) for x, y in pairs.loc[check, ["a", "b"]].values]
+    pairs["pixel_mae"], pairs["transform"] = np.nan, ""
+    checked = [pixel_mae(root / x, root / y) for x, y in pairs.loc[check, ["a", "b"]].values]
+    pairs.loc[check, "pixel_mae"] = [m for m, _ in checked]
+    pairs.loc[check, "transform"] = [t for _, t in checked]
     pairs["likely_duplicate"] = pairs["pixel_mae"] <= LIKELY_DUP_MAE
+    excluded = set(excl["image_id"])
+    pairs["excluded_a"], pairs["excluded_b"] = pairs["a"].isin(excluded), pairs["b"].isin(excluded)
     pairs = pairs.sort_values(["cross_split", "hamming", "pixel_mae"], ascending=[False, True, True])
     pairs.to_csv(tables / "dataset_duplicates.csv", index=False, lineterminator="\n", float_format="%.3f")
     cross = pairs[pairs["cross_split"]]
 
-    # ---- 4. EDA per class
+    # ---- 4. exclusions: proposal under the rule vs the committed list
+    proposal = propose_exclusions(cross)
+    unresolved = sorted(set(proposal["image_id"]) - excluded)
+    stale = sorted(excluded - set(proposal["image_id"]))
+    if a.write_exclusions:
+        write_exclusions(proposal, splits_dir / "exclusions.csv")
+        print(f"Wrote {splits_dir / 'exclusions.csv'} ({len(proposal)} images). Review the figure, then run "
+              f"prepare_splits.py and re-run this audit.")
+    else:
+        if unresolved:
+            problems.append(f"{len(unresolved)} val/test images have a cross-split duplicate but are not excluded: "
+                            f"{unresolved[:5]} (run with --write-exclusions, review, then prepare_splits.py)")
+        if stale:
+            problems.append(f"exclusions.csv lists images the rule no longer selects: {stale[:5]}")
+
+    # ---- 5. EDA per class
     df["label"] = df["class"].map({c: i for i, c in enumerate(classes)})
     df["brightness"] = df[["mean_r", "mean_g", "mean_b"]].mean(axis=1)
     per_class = (df.groupby("class")
@@ -151,6 +206,7 @@ def main() -> None:
                       n_train=("split", lambda s: int((s == "train").sum())),
                       n_val=("split", lambda s: int((s == "val").sum())),
                       n_test=("split", lambda s: int((s == "test").sum())),
+                      n_excluded=("split", lambda s: int((s == "excluded").sum())),
                       n_total=("split", "size"),
                       mean_r=("mean_r", "mean"), mean_g=("mean_g", "mean"), mean_b=("mean_b", "mean"),
                       std_r=("std_r", "mean"), std_g=("std_g", "mean"), std_b=("std_b", "mean"),
@@ -160,54 +216,64 @@ def main() -> None:
                  .reset_index().sort_values("label"))
     per_class.to_csv(tables / "dataset_audit.csv", index=False, lineterminator="\n", float_format="%.4f")
 
-    # ---- 5. figures
+    # ---- 6. figures
     class_examples_figure(root, classes, sorted(split_ids["train"]), figures / "dataset_class_examples.png")
     if len(cross):
         shown = cross.head(a.show)
         pairs_figure(root, shown, figures / "dataset_near_duplicates.png",
-                     f"Cross-split pHash candidates (d <= {a.max_hamming}), {len(shown)} of {len(cross)}, "
-                     f"sorted by distance then pixel MAE")
+                     f"Cross-split duplicate candidates (pHash d <= {a.max_hamming}"
+                     f"{' over flips/rotations' if dihedral else ''}), {len(shown)} of {len(cross)}")
 
-    # ---- 6. report
+    # ---- 7. report
     train = df[df["split"] == "train"]
     mean, std = channel_stats(train)
     q = df["jpeg_quality"].dropna()
-    split_counts = per_class[["n_train", "n_val", "n_test"]]
+    by_src = df.groupby(["class", "source_split"]).size().unstack(fill_value=0)
+
+    def mmm(col: pd.Series) -> str:
+        return f"{col.min()}/{int(col.median())}/{col.max()}"
 
     def pair_counts(sub: pd.DataFrame) -> str:
         return (f"{len(sub)} pairs ({int(sub['cross_split'].sum())} cross-split, "
                 f"{int((sub['cross_split'] & sub['likely_duplicate']).sum())} cross-split with pixel MAE <= {LIKELY_DUP_MAE:g}, "
                 f"{int((sub['cross_split'] & ~sub['same_class']).sum())} cross-split with different labels)")
 
+    transformed = cross[cross["likely_duplicate"] & (cross["transform"] != "identity")]
     lines = [
         "# RESISC45 dataset audit",
         "",
-        f"Generated by `scripts/audit_dataset.py --max-hamming {a.max_hamming}`; manifest `{a.manifest}`.",
+        f"Generated by `scripts/audit_dataset.py --max-hamming {a.max_hamming}`"
+        f"{'' if dihedral else ' --no-dihedral'}; manifest `{a.manifest}`.",
         "",
         "## Integrity",
         f"- Images: {len(df)} in {df['class'].nunique()} classes; per class {sorted(set(per_class['n_total']))}.",
-        f"- Splits: train {len(split_ids['train'])}, val {len(split_ids['val'])}, test {len(split_ids['test'])}; "
-        f"disjoint and complete: {'yes' if not problems or 'manifest' not in problems[0] else 'NO'}.",
+        f"- Splits used: train {len(split_ids['train'])}, val {len(split_ids['val'])}, test {len(split_ids['test'])}, "
+        f"excluded {len(excl)} (TorchGeo source lists: "
+        f"{', '.join(f'{s} {int((df['source_split'] == s).sum())}' for s in SPLITS)}).",
         f"- Decode failures: {n_bad}. SHA256 mismatches vs manifest: {len(sha_mismatch)}. "
         f"pHash mismatches vs manifest: {len(phash_mismatch)}.",
         f"- Size {sorted(set(zip(good['width'], good['height'])))}, mode {sorted(set(good['mode']))}, "
         f"format {sorted(set(good['format']))}.",
         "",
         "## Split balance (TorchGeo / Neumann et al. lists are NOT class-stratified)",
-        f"- Per-class images, min/median/max: train {split_counts['n_train'].min()}/{int(split_counts['n_train'].median())}/"
-        f"{split_counts['n_train'].max()}, val {split_counts['n_val'].min()}/{int(split_counts['n_val'].median())}/"
-        f"{split_counts['n_val'].max()}, test {split_counts['n_test'].min()}/{int(split_counts['n_test'].median())}/"
-        f"{split_counts['n_test'].max()} (a stratified 60/20/20 split would give 420/140/140).",
+        f"- Per-class images in the source lists, min/median/max: "
+        f"{', '.join(f'{s} {mmm(by_src[s])}' for s in SPLITS)} (a stratified 60/20/20 split would give 420/140/140).",
         "- Consequence: on val/test, overall accuracy and macro-F1 weight the classes differently; report both.",
         "",
         "## Duplicates",
+        f"- Search: exact sha256, and pHash Hamming <= {a.max_hamming}"
+        f"{' minimised over the 8 flips/rotations of either image' if dihedral else ''}; "
+        f"pixel MAE (64x64 grey, best flip/rotation) <= {LIKELY_DUP_MAE:g} = likely duplicate.",
         f"- Exact (identical bytes): {pair_counts(pairs[pairs['kind'] == 'exact'])}.",
-        f"- Near (pHash Hamming <= {a.max_hamming}, not exact): {pair_counts(pairs[pairs['kind'] == 'near'])}.",
-        f"- Cross-split pairs by split: {cross.groupby(['split_a', 'split_b']).size().to_dict() if len(cross) else {}}.",
-        f"- Distinct val/test images in a cross-split pair with pixel MAE <= {LIKELY_DUP_MAE:g}: "
-        f"{len(set(cross.loc[cross['likely_duplicate'] & (cross['split_a'] != 'train'), 'a']) | set(cross.loc[cross['likely_duplicate'] & (cross['split_b'] != 'train'), 'b']))}.",
+        f"- Near (not exact): {pair_counts(pairs[pairs['kind'] == 'near'])}.",
+        f"- Likely cross-split duplicates that are flipped/rotated copies: {len(transformed)}"
+        f"{' ' + str(transformed[['a', 'b', 'transform']].values.tolist()) if len(transformed) else ''}.",
+        f"- Cross-split pairs by source split: "
+        f"{cross.groupby(['split_a', 'split_b']).size().to_dict() if len(cross) else {}}.",
+        f"- Exclusion rule selects {len(proposal)} val/test images "
+        f"({', '.join(f'{s} {int((proposal['source_split'] == s).sum())}' for s in ('val', 'test'))}); "
+        f"exclusions.csv lists {len(excl)}; unresolved {len(unresolved)}.",
         "- All pairs: `results/tables/dataset_duplicates.csv`. Visual check: `results/figures/dataset_near_duplicates.png`.",
-        "- Handling is a protocol decision (docs/protocol.md section 1), to be fixed before any test result is seen.",
         "",
         "## EDA",
         f"- Source JPEG quality (IJG-equivalent estimate): min {int(q.min())}, median {int(q.median())}, max {int(q.max())}; "

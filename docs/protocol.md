@@ -6,11 +6,14 @@ Items marked **(proposed)** are defaults from the plan review: confirm or change
 ## 1. Data
 
 - Split: TorchGeo / Neumann et al. 60/20/20 lists: 18,900 train / 6,300 val / 6,300 test.
-- Manifest SHA256: `98711fa6b2dfa3d2e2f0d08b6cff3b0e455fd74ca59e6f55a7e02d2d9a17488e` (`data/splits/manifest.csv`, 2026-11-14).
-  The split lists are not class-stratified (test: 115–169 images per class).
-- Cross-split near-duplicates (pHash distance ≤ 4): **(proposed)** remove the val/test member from evaluation and report the count.
-  The audit (2026-11-14) found 4 such pairs, all same-label and visually confirmed. Removing them would affect 3 val images and 1 test image
-  (`results/tables/dataset_duplicates.csv`).
+- Manifest SHA256 (data version, logged by every run): `8623eb0073ba0a5084d6d51ea51853bc3a0d873582343e954718b165505da31e`
+  (`data/splits/manifest.csv`, 2026-11-15). The split lists are not class-stratified (test: 115–169 images per class).
+- Cross-split duplicates (adopted 2026-11-15 by TV2, to be confirmed at the 20/11 review): a pair is a duplicate if the sha256 is identical,
+  or if the pHash distance is ≤ 4 over the 8 flips/rotations of either image **and** the pixel MAE is ≤ 10 (64×64 grey, best flip/rotation),
+  confirmed visually. In each cross-split pair, the member in the later split (train < val < test) is excluded; train never changes.
+  Result: **6 images excluded** (4 val, 2 test, all same-label), giving 18,900 / 6,296 / 6,298 images.
+  Two of the six are rotated copies (rot90, rot270), which the plain pHash missed.
+  The list and its evidence are in `data/splits/exclusions.csv`, applied by `scripts/prepare_splits.py`. Report the count in the paper.
 - Preprocessing: resize 256→224 (no crop), ImageNet mean/std, flips + rot90 for training only. Identical for every model.
 
 ## 2. Corruptions

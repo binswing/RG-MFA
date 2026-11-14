@@ -187,7 +187,6 @@ airport/airport_217.jpg
 airport/airport_232.jpg
 airport/airport_233.jpg
 airport/airport_236.jpg
-airport/airport_243.jpg
 airport/airport_261.jpg
 airport/airport_273.jpg
 airport/airport_275.jpg
@@ -208,7 +207,6 @@ airport/airport_345.jpg
 airport/airport_350.jpg
 airport/airport_354.jpg
 airport/airport_356.jpg
-airport/airport_361.jpg
 airport/airport_374.jpg
 airport/airport_376.jpg
 airport/airport_378.jpg
@@ -2627,7 +2625,6 @@ industrial_area/industrial_area_483.jpg
 industrial_area/industrial_area_492.jpg
 industrial_area/industrial_area_498.jpg
 industrial_area/industrial_area_502.jpg
-industrial_area/industrial_area_503.jpg
 industrial_area/industrial_area_513.jpg
 industrial_area/industrial_area_525.jpg
 industrial_area/industrial_area_527.jpg
@@ -2867,7 +2864,6 @@ island/island_326.jpg
 island/island_330.jpg
 island/island_336.jpg
 island/island_337.jpg
-island/island_345.jpg
 island/island_347.jpg
 island/island_356.jpg
 island/island_367.jpg

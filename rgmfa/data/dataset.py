@@ -17,7 +17,7 @@ from pathlib import Path
 from torch.utils.data import Dataset
 
 from rgmfa.data.corruptions import EvalSuite, RandomSeenCorruption
-from rgmfa.data.splits import class_of, load_classes, read_split, stratified_fraction
+from rgmfa.data.splits import check_split_files, class_of, load_classes, read_split, stratified_fraction
 from rgmfa.data.transforms import build_eval_transform, build_train_transform
 
 REPO = Path(__file__).resolve().parents[2]
@@ -44,6 +44,7 @@ class RESISC45(Dataset):
         seed:       subset seed for `fraction` (keep it fixed across training seeds).
         """
         self.root, self.splits_dir, self.split = resolve_path(root), resolve_path(splits_dir), split
+        check_split_files(self.splits_dir, ["classes.txt", f"{split}.txt"])   # same lists on every machine
         self.classes = load_classes(self.splits_dir)
         self.class_to_idx = {c: i for i, c in enumerate(self.classes)}
         ids = read_split(self.splits_dir, split)

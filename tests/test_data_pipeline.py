@@ -12,8 +12,9 @@ from PIL import Image
 
 from rgmfa.data import corruptions as C
 from rgmfa.data.dataset import RESISC45, build_train_dataset, condition_datasets
-from rgmfa.data.splits import (estimate_jpeg_quality, find_exact_duplicates, find_near_duplicates, inspect_image,
-                               write_lines)
+from rgmfa.data.splits import (build_manifest, estimate_jpeg_quality, find_exact_duplicates, find_near_duplicates,
+                               inspect_image, pixel_mae, read_split, verify_data, write_exclusions, write_lines,
+                               write_manifest, write_sha256sums)
 from rgmfa.data.transforms import IMAGENET_MEAN, IMAGENET_STD, ImageTransform, build_train_transform
 
 REPO = Path(__file__).resolve().parents[1]
@@ -227,3 +228,66 @@ def test_duplicate_search():
     assert ("a/1", "a/3") in set(zip(within["a"], within["b"]))
     exact = find_exact_duplicates(m)
     assert list(zip(exact["a"], exact["b"])) == [("a/1", "a/2")]
+
+
+def _scene(seed=0):
+    """A structured, asymmetric 256x256 image (smooth blobs), so rotations change its pHash."""
+    rng = np.random.default_rng(seed)
+    small = rng.integers(0, 256, (8, 8, 3), dtype=np.uint8)
+    img = np.asarray(Image.fromarray(small).resize((256, 256), Image.BICUBIC))
+    img = img.copy()
+    img[:60, :100] = 255                                              # break the symmetry
+    return img
+
+
+def test_rotated_copy_found_only_with_dihedral_search(tmp_path):
+    a = _scene()
+    Image.fromarray(a).save(tmp_path / "a.png")
+    Image.fromarray(np.rot90(a).copy()).save(tmp_path / "b.png")
+    Image.fromarray(_scene(1)).save(tmp_path / "c.png")
+    infos = [inspect_image(tmp_path / f"{n}.png", dihedral_hashes=True) for n in "abc"]
+    m = pd.DataFrame([{"image_id": f"k/{n}", "class": "k", "split": s, **i}
+                      for n, s, i in zip("abc", ["train", "test", "val"], infos)])
+    plain = find_near_duplicates(m, max_hamming=4)
+    d8 = find_near_duplicates(m, max_hamming=4, dihedral_hashes=True)
+    assert len(plain) == 0
+    assert list(zip(d8["a"], d8["b"])) == [("k/a", "k/b")]
+    mae, transform = pixel_mae(tmp_path / "a.png", tmp_path / "b.png")
+    assert mae < 1 and transform in ("rot90", "rot270")
+
+
+def _publish(root, splits):
+    """What prepare_splits.py does after the lists exist: manifest + SHA256SUMS."""
+    write_manifest(build_manifest(root, splits, workers=0), splits / "manifest.csv")
+    names = ["classes.txt", "manifest.csv", "train.txt", "val.txt", "test.txt"]
+    if (splits / "exclusions.csv").is_file():
+        names.append("exclusions.csv")
+    write_sha256sums(splits, names)
+
+
+def test_exclusions_end_up_in_manifest_and_out_of_the_dataset(mini):
+    root, splits = mini
+    gone = "beta/beta_005.jpg"
+    write_exclusions(pd.DataFrame([{"image_id": gone, "source_split": "val", "duplicate_of": "beta/beta_001.jpg",
+                                    "duplicate_split": "train", "kind": "exact", "hamming": 0,
+                                    "transform": "identity", "pixel_mae": "0.000"}]), splits / "exclusions.csv")
+    write_lines(splits / "val.txt", [i for i in read_split(splits, "val") if i != gone])
+    _publish(root, splits)
+    manifest = pd.read_csv(splits / "manifest.csv")
+    assert manifest.set_index("image_id").at[gone, "split"] == "excluded" and len(manifest) == 18
+    ds = RESISC45(root, "val", splits)
+    assert gone not in ds.image_ids and len(ds) == 2
+    assert verify_data(root, splits, workers=2) == []
+
+
+def test_tampered_split_file_or_image_is_detected(mini):
+    root, splits = mini
+    _publish(root, splits)
+    assert verify_data(root, splits, workers=2) == []
+    write_lines(splits / "val.txt", read_split(splits, "val")[:2])         # someone edits a list by hand
+    with pytest.raises(ValueError, match="SHA256SUMS"):
+        RESISC45(root, "val", splits)
+    assert any("val.txt" in p for p in verify_data(root, splits, workers=2))
+    img = root / "alpha" / "alpha_001.jpg"                               # someone re-saves an image
+    Image.open(img).convert("RGB").save(img, quality=90)
+    assert any("sha256 mismatch alpha/alpha_001.jpg" in p for p in verify_data(root, splits, workers=2))
