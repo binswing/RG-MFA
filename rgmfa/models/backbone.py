@@ -1,4 +1,4 @@
-"""ResNet-18 feature taps.  Owner: TV3."""
+"""ResNet-18 feature taps for layer2/3/4.  Owner: TV1 (plan phase 2)."""
 import torch.nn as nn
 
 

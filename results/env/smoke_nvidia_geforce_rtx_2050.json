@@ -1,0 +1,232 @@
+{
+  "args": {
+    "weights": "IMAGENET1K_V1",
+    "quick": false,
+    "batch_sizes": [
+      16,
+      32
+    ],
+    "no_amp": false,
+    "epochs": 25,
+    "seed": 42,
+    "out": null
+  },
+  "meta": {
+    "time_utc": "2026-11-14T11:36:57+00:00",
+    "git_commit": "9b3be14ce23f451532cecbe3a9cbcd547f62077f",
+    "git_dirty": true,
+    "python": "3.14.7",
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu_count": 12,
+    "torch": "2.14.1+cu126",
+    "torchvision": "0.29.1+cu126",
+    "cuda": "12.6",
+    "cudnn": 91002,
+    "gpu": "NVIDIA GeForce RTX 2050",
+    "gpu_mem_total_gb": 4.0,
+    "gpu_mem_free_gb": 3.22,
+    "gpu_capability": "8.6",
+    "gpu_count": 1,
+    "packages": {
+      "numpy": "2.5.4",
+      "pillow": "13.0.0",
+      "opencv-python-headless": "5.0.0.93",
+      "scikit-learn": "1.9.1",
+      "scikit-image": "0.26.0",
+      "pyyaml": "6.0.3"
+    }
+  },
+  "overfit_curve": [
+    [
+      0,
+      4.0746
+    ],
+    [
+      10,
+      0.0147
+    ],
+    [
+      20,
+      0.004
+    ],
+    [
+      30,
+      0.0022
+    ],
+    [
+      40,
+      0.0016
+    ],
+    [
+      50,
+      0.0013
+    ],
+    [
+      59,
+      0.0011
+    ]
+  ],
+  "benchmark": [
+    {
+      "mode": "train",
+      "per_view_bs": 16,
+      "views": 1,
+      "img_per_s": 269.9,
+      "peak_alloc_gb": 0.49,
+      "peak_reserved_gb": 0.51
+    },
+    {
+      "mode": "train",
+      "per_view_bs": 16,
+      "views": 2,
+      "img_per_s": 319.9,
+      "peak_alloc_gb": 0.68,
+      "peak_reserved_gb": 0.81
+    },
+    {
+      "mode": "train",
+      "per_view_bs": 32,
+      "views": 1,
+      "img_per_s": 335.1,
+      "peak_alloc_gb": 0.68,
+      "peak_reserved_gb": 0.81
+    },
+    {
+      "mode": "train",
+      "per_view_bs": 32,
+      "views": 2,
+      "img_per_s": 353.6,
+      "peak_alloc_gb": 1.05,
+      "peak_reserved_gb": 1.26
+    },
+    {
+      "mode": "eval",
+      "per_view_bs": 128,
+      "views": 1,
+      "img_per_s": 1132.2,
+      "peak_reserved_gb": 0.7
+    }
+  ],
+  "estimate_hours_per_run": [
+    {
+      "per_view_bs": 16,
+      "views": 1,
+      "val_per_epoch": "full",
+      "hours_per_run": 0.9
+    },
+    {
+      "per_view_bs": 16,
+      "views": 1,
+      "val_per_epoch": "light",
+      "hours_per_run": 0.67
+    },
+    {
+      "per_view_bs": 16,
+      "views": 2,
+      "val_per_epoch": "full",
+      "hours_per_run": 1.23
+    },
+    {
+      "per_view_bs": 16,
+      "views": 2,
+      "val_per_epoch": "light",
+      "hours_per_run": 1.0
+    },
+    {
+      "per_view_bs": 32,
+      "views": 1,
+      "val_per_epoch": "full",
+      "hours_per_run": 0.8
+    },
+    {
+      "per_view_bs": 32,
+      "views": 1,
+      "val_per_epoch": "light",
+      "hours_per_run": 0.57
+    },
+    {
+      "per_view_bs": 32,
+      "views": 2,
+      "val_per_epoch": "full",
+      "hours_per_run": 1.15
+    },
+    {
+      "per_view_bs": 32,
+      "views": 2,
+      "val_per_epoch": "light",
+      "hours_per_run": 0.92
+    }
+  ],
+  "checks": [
+    {
+      "check": "CUDA available",
+      "ok": true,
+      "detail": "NVIDIA GeForce RTX 2050"
+    },
+    {
+      "check": "parameter count",
+      "ok": true,
+      "detail": "11,199,597"
+    },
+    {
+      "check": "classifier is Linear(512, 45)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "ImageNet weights loaded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "logits shape [8, 45]",
+      "ok": true,
+      "detail": "(8, 45)"
+    },
+    {
+      "check": "logits finite",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "gates/agreement None for baseline",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "initial loss near ln(45)=3.81",
+      "ok": true,
+      "detail": "3.754"
+    },
+    {
+      "check": "grad finite and non-zero: backbone.conv1.weight",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "grad finite and non-zero: classifier.weight",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "weights updated: backbone.conv1.weight",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "weights updated: classifier.weight",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "param groups lr",
+      "ok": true,
+      "detail": "{'backbone': 0.0001, 'head': 0.0005}"
+    },
+    {
+      "check": "loss falls below 10% of start",
+      "ok": true,
+      "detail": "4.0746 -> 0.0011"
+    }
+  ]
+}

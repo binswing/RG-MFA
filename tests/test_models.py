@@ -28,7 +28,7 @@ def test_gates_on_simplex(fusion):
     assert torch.allclose(g.sum(1), torch.ones(2), atol=1e-5)
 
 
-@pytest.mark.parametrize("fusion", ["uniform", "concat", "gate", "agreement_gate"])
+@pytest.mark.parametrize("fusion", ["layer4", "uniform", "concat", "gate", "agreement_gate"])
 def test_gradients_reach_fusion_and_backbone(fusion):
     m = _model(fusion).train()
     m(torch.randn(2, 3, 224, 224))["logits"].sum().backward()

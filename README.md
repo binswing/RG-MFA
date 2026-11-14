@@ -43,16 +43,21 @@ RG-MFA/
 
 ## Setup
 
-Use Python 3.11 or 3.12 in a fresh virtual environment.
+Reference environment: Python 3.14, torch 2.14.1 + torchvision built for **CUDA 12.6** (`cu126`).
+cu126 is the team default because CUDA 13 builds drop older GPUs such as Kaggle's P100; any driver
+supporting CUDA ≥ 12.6 works. On Kaggle/Colab keep the preinstalled torch and only run `pip install -e .`.
 
 ```
-python -m venv .venv
+py -3.14 -m venv .venv
 .venv\Scripts\activate                # Windows; source .venv/bin/activate elsewhere
-# install torch + torchvision for your CUDA version (command from pytorch.org/get-started), then:
+pip install torch==2.14.1 torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install -e ".[dev]"
-pip freeze > requirements-lock.txt     # commit once everything works
+# or reproduce the exact package set:  pip install -r requirements-lock.txt && pip install -e . --no-deps
+python scripts/smoke_test.py           # env + GPU check, ResNet-18 one-batch, overfit, throughput/VRAM
 pytest -q
 ```
+
+`scripts/smoke_test.py` writes `results/env/smoke_<gpu>.json`; commit it so the team can compare machines.
 
 ## Data
 
@@ -94,7 +99,8 @@ python scripts/run_matrix.py --configs B0 B1 B2 A0 A1 A2 P --seeds 42           
 python scripts/train.py    --config configs/experiments/P_rgmfa.yaml --seed 42 --set data.train_fraction=0.25
 ```
 
-On a 4 GB GPU, add `--set train.batch_size=16 train.grad_accum=2`.
+The default batch (32 per view, 2 views, AMP) peaks at about 1.3 GB on ResNet-18, so a 4 GB laptop GPU is enough.
+Measured compute on an RTX 2050: about 1 GPU-hour per 25-epoch two-view run, excluding data loading (see `results/env/`).
 
 ## Reproduce the paper
 
