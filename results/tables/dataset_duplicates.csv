@@ -1,0 +1,11 @@
+a,b,split_a,split_b,class_a,class_b,hamming,kind,cross_split,same_class,pixel_mae,likely_duplicate
+palace/palace_224.jpg,palace/palace_439.jpg,test,train,palace,palace,0,exact,True,True,0.000,True
+airport/airport_243.jpg,airport/airport_397.jpg,val,train,airport,airport,0,exact,True,True,0.000,True
+airport/airport_361.jpg,airport/airport_509.jpg,val,train,airport,airport,0,exact,True,True,0.000,True
+island/island_142.jpg,island/island_345.jpg,train,val,island,island,2,near,True,True,2.096,True
+airport/airport_118.jpg,airport/airport_315.jpg,train,train,airport,airport,0,exact,False,True,0.000,True
+airport/airport_050.jpg,airport/airport_420.jpg,val,val,airport,airport,0,exact,False,True,0.000,True
+palace/palace_595.jpg,palace/palace_669.jpg,train,train,palace,palace,0,exact,False,True,0.000,True
+airport/airport_064.jpg,airport/airport_527.jpg,train,train,airport,airport,0,exact,False,True,0.000,True
+airport/airport_289.jpg,airport/airport_635.jpg,train,train,airport,airport,0,exact,False,True,0.000,True
+mountain/mountain_111.jpg,mountain/mountain_324.jpg,train,train,mountain,mountain,0,near,False,True,0.006,True

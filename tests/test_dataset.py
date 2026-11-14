@@ -29,6 +29,43 @@ def test_45_classes_700_each():
     assert set(counts) == set(classes) and set(counts.values()) == {700}
 
 
+@needs_splits
+def test_committed_split_files_match_sha256sums():
+    """Catches edits and CRLF conversion of the hashed split files (runs log sha256(manifest.csv))."""
+    from rgmfa.data.splits import file_sha256
+    lines = (SPLITS / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 5
+    for line in lines:
+        digest, name = line.split("  ")
+        assert file_sha256(SPLITS / name) == digest, f"{name} changed since prepare_splits.py"
+        assert b"\r\n" not in (SPLITS / name).read_bytes()
+
+
+@needs_splits
+def test_manifest_matches_split_lists():
+    import csv
+    with open(SPLITS / "manifest.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert list(rows[0]) == ["image_id", "class", "split", "sha256", "phash"]
+    assert {(r["image_id"], r["split"]) for r in rows} == {(i, s) for s in ("train", "val", "test") for i in _read(s)}
+
+
+RAW = SPLITS.parent / "raw" / "NWPU-RESISC45"
+needs_raw = pytest.mark.skipif(not (RAW / "airplane").is_dir() or not (SPLITS / "train.txt").exists(),
+                               reason="RESISC45 images not downloaded")
+
+
+@needs_raw
+def test_real_dataset_items():
+    from rgmfa.data.dataset import RESISC45, condition_datasets
+    ds = RESISC45(RAW, "val", SPLITS)
+    item = ds[0]
+    assert len(ds) == 6300 and item["image"].shape == (3, 224, 224)
+    assert ds.classes[item["label"]] == item["image_id"].split("/")[0]
+    conds = condition_datasets({"data": {"root": str(RAW), "splits_dir": str(SPLITS)}}, "val")
+    assert all(len(d) == 6300 for d in conds.values())
+
+
 def test_stratified_fraction_is_seeded_balanced_and_nested():
     ids = [f"c{c}/img{i}" for c in range(3) for i in range(100)]
     labels = [c for c in range(3) for _ in range(100)]

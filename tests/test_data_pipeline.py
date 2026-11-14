@@ -1,0 +1,229 @@
+"""Data pipeline (TV2): dataset contract, transforms, eval suite, train corruption, duplicate search.
+Uses a tiny synthetic RESISC45-like folder in tmp_path, so it runs in CI without the real dataset."""
+import pickle
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+import yaml
+from PIL import Image
+
+from rgmfa.data import corruptions as C
+from rgmfa.data.dataset import RESISC45, build_train_dataset, condition_datasets
+from rgmfa.data.splits import (estimate_jpeg_quality, find_exact_duplicates, find_near_duplicates, inspect_image,
+                               write_lines)
+from rgmfa.data.transforms import IMAGENET_MEAN, IMAGENET_STD, ImageTransform, build_train_transform
+
+REPO = Path(__file__).resolve().parents[1]
+SUITE = REPO / "configs/corruptions/eval_suite.yaml"
+TRAIN_SEEN = REPO / "configs/corruptions/train_seen.yaml"
+CLASSES = ["alpha", "beta", "gamma"]
+
+
+@pytest.fixture
+def mini(tmp_path):
+    """3 classes x 6 JPEGs (256x256); per class 4 train / 1 val / 1 test."""
+    rng = np.random.default_rng(0)
+    root, splits = tmp_path / "imgs", tmp_path / "splits"
+    ids = {"train": [], "val": [], "test": []}
+    for c in CLASSES:
+        (root / c).mkdir(parents=True)
+        for k in range(1, 7):
+            img = rng.integers(0, 256, (256, 256, 3), dtype=np.uint8)
+            Image.fromarray(img).save(root / c / f"{c}_{k:03d}.jpg", quality=75)
+            ids["train" if k <= 4 else "val" if k == 5 else "test"].append(f"{c}/{c}_{k:03d}.jpg")
+    splits.mkdir()
+    write_lines(splits / "classes.txt", CLASSES)
+    for s, v in ids.items():
+        write_lines(splits / f"{s}.txt", sorted(v))
+    return root, splits
+
+
+def identity(img, image_id):
+    return img.copy()
+
+
+def test_item_contract(mini):
+    root, splits = mini
+    ds = RESISC45(root, "val", splits)
+    assert len(ds) == 3 and ds.classes == CLASSES
+    item = ds[1]
+    assert set(item) == {"image", "label", "image_id"}
+    assert item["image"].shape == (3, 224, 224) and item["image"].dtype == torch.float32
+    assert item["label"] == 1 and item["image_id"] == "beta/beta_005.jpg"
+    assert torch.equal(ds[1]["image"], item["image"]), "eval items must be deterministic"
+
+
+def test_dataloader_batches_have_evaluator_types(mini):
+    root, splits = mini
+    batch = next(iter(torch.utils.data.DataLoader(RESISC45(root, "train", splits), batch_size=5)))
+    assert batch["image"].shape == (5, 3, 224, 224)
+    assert batch["label"].dtype == torch.int64 and batch["label"].ndim == 1
+    assert isinstance(batch["image_id"], list) and all(isinstance(i, str) for i in batch["image_id"])
+
+
+def test_two_view_shares_geometry(mini):
+    root, splits = mini
+    t = ImageTransform(224, hflip=True, vflip=True, rot90=True)
+    ds = RESISC45(root, "train", splits, transform=t, corruption=identity, two_view=True)
+    torch.manual_seed(0)
+    for i in range(len(ds)):
+        item = ds[i]
+        assert torch.equal(item["image"], item["image_aug"]), "both views must get the same flip/rotation"
+
+
+def test_two_view_with_seen_corruption(mini):
+    root, splits = mini
+    ds = RESISC45(root, "train", splits, transform=build_train_transform({"augment": {"hflip": True}}),
+                  corruption=C.RandomSeenCorruption(TRAIN_SEEN), two_view=True)
+    item = ds[0]
+    assert item["image_aug"].shape == item["image"].shape and not torch.equal(item["image"], item["image_aug"])
+
+
+def test_argument_checks(mini):
+    root, splits = mini
+    with pytest.raises(ValueError):
+        RESISC45(root, "train", splits, two_view=True)
+    with pytest.raises(ValueError):
+        RESISC45(root, "val", splits, fraction=0.5)
+    with pytest.raises(ValueError):
+        RESISC45(root, "holdout", splits)
+
+
+def test_fraction_is_stratified(mini):
+    root, splits = mini
+    ds = RESISC45(root, "train", splits, fraction=0.5, seed=3)
+    assert len(ds) == 6 and sorted(ds.labels) == [0, 0, 1, 1, 2, 2]
+
+
+def test_dataset_pickles(mini):
+    """Windows DataLoader workers use spawn: the dataset and everything it holds must pickle."""
+    root, splits = mini
+    ds = RESISC45(root, "train", splits, transform=build_train_transform({"augment": {"rot90": True}}),
+                  corruption=C.RandomSeenCorruption(TRAIN_SEEN), two_view=True)
+    clone = pickle.loads(pickle.dumps(ds))
+    assert clone.image_ids == ds.image_ids
+    pickle.dumps(C.EvalSuite(SUITE).corruption(C.EvalSuite(SUITE).conditions()[0]))
+
+
+def test_normalisation_uses_imagenet_stats():
+    t = ImageTransform(224)
+    mean_img = np.broadcast_to(np.rint(np.array(IMAGENET_MEAN) * 255).astype(np.uint8), (224, 224, 3))
+    out = t(mean_img)
+    assert out.abs().max() < 0.01
+    white = t(np.full((256, 256, 3), 255, np.uint8))
+    assert torch.allclose(white[:, 0, 0], (1 - torch.tensor(IMAGENET_MEAN)) / torch.tensor(IMAGENET_STD))
+
+
+def test_eval_transform_resizes_without_crop():
+    img = np.zeros((256, 256, 3), np.uint8)
+    img[:, :16] = 255                                       # a stripe that a 224 centre crop would remove
+    x = ImageTransform(224).geometric(img)
+    assert x.shape == (224, 224, 3) and x[:, :10].mean() > 200
+
+
+def test_train_transform_is_reproducible_under_torch_seed(img):
+    t = ImageTransform(224, hflip=True, vflip=True, rot90=True)
+    torch.manual_seed(5)
+    a = [t.geometric(img) for _ in range(6)]
+    torch.manual_seed(5)
+    b = [t.geometric(img) for _ in range(6)]
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+    assert len({x.tobytes() for x in a}) > 1, "augmentation never changed the image"
+
+
+def test_eval_suite_conditions_and_unseen_opt_in():
+    s = C.EvalSuite(SUITE)
+    seen, both = s.conditions(), s.conditions(("seen", "unseen"))
+    assert {c.family for c in seen} == set(C.SEEN) and len(seen) == 9 and len(both) == 15
+    assert [c.level_idx for c in seen[:3]] == [0, 1, 2]
+    assert all(c.group == "unseen" for c in both if c.family in C.UNSEEN)
+
+
+def test_fingerprint_is_stable_and_seed_sensitive(img):
+    s = C.EvalSuite(SUITE)
+    probe = [("a/a_001.jpg", img)]
+    assert s.fingerprint(probe) == s.fingerprint(probe)
+    other = C.EvalSuite({**yaml.safe_load(SUITE.read_text(encoding="utf-8")), "seed": s.seed + 1})
+    assert other.fingerprint(probe) != s.fingerprint(probe)
+
+
+def test_random_seen_corruption_reproducible_and_seen_only(img):
+    rc = C.RandomSeenCorruption(TRAIN_SEEN)
+    torch.manual_seed(1)
+    a = [rc(img, "x") for _ in range(4)]
+    torch.manual_seed(1)
+    b = [rc(img, "x") for _ in range(4)]
+    assert all(np.array_equal(x, y) for x, y in zip(a, b))
+    assert all(x.shape == img.shape and x.dtype == np.uint8 for x in a)
+    with pytest.raises(ValueError):
+        C.RandomSeenCorruption({"families": {"motion_blur": {"kernel": [5, 15]}}})
+
+
+def test_random_seen_corruption_samples_every_family_in_range():
+    rc = C.RandomSeenCorruption(TRAIN_SEEN)
+    rng = np.random.default_rng(0)
+    draws = [rc.sample(rng) for _ in range(600)]
+    assert {f for f, _ in draws} == set(C.SEEN)
+    ranges = {name: (lo, hi) for name, _, lo, hi in rc.families}
+    assert all(ranges[f][0] <= lv <= ranges[f][1] for f, lv in draws)
+    assert all(isinstance(lv, int) for f, lv in draws if f == "jpeg")
+
+
+def test_motion_kernel_normalised_and_oriented():
+    k0, k90 = C.motion_kernel(9, 0.0), C.motion_kernel(9, 90.0)
+    assert k0.shape == (9, 9) and np.isclose(k0.sum(), 1) and np.isclose(k90.sum(), 1)
+    assert np.isclose(k0[4].sum(), 1) and np.isclose(k90[:, 4].sum(), 1)
+
+
+def test_condition_datasets_keys(mini):
+    root, splits = mini
+    cfg = {"data": {"root": str(root), "splits_dir": str(splits)}}
+    seen = condition_datasets(cfg, "val", SUITE)
+    assert list(seen)[0] == ("clean", -1) and len(seen) == 10
+    assert ("motion_blur", 0) not in seen
+    both = condition_datasets(cfg, "val", SUITE, groups=("seen", "unseen"))
+    assert len(both) == 16 and ("haze", 2) in both
+    a, b = seen[("jpeg", 2)][0]["image"], seen[("jpeg", 2)][0]["image"]
+    assert torch.equal(a, b) and not torch.equal(a, seen[("clean", -1)][0]["image"])
+
+
+def test_build_train_dataset_from_config(mini):
+    root, splits = mini
+    cfg = {"data": {"root": str(root), "splits_dir": str(splits), "train_fraction": 0.5},
+           "augment": {"hflip": True, "vflip": True, "rot90": True},
+           "train": {"two_view": True, "corruption": str(TRAIN_SEEN)}}
+    ds = build_train_dataset(cfg)
+    assert ds.two_view and len(ds) == 6 and isinstance(ds.corruption, C.RandomSeenCorruption)
+    b0 = build_train_dataset({**cfg, "train": {"two_view": False, "corruption": None}})
+    assert not b0.two_view and b0.corruption is None
+
+
+def test_inspect_image_and_jpeg_quality(tmp_path):
+    p = tmp_path / "x.jpg"
+    Image.fromarray(np.random.default_rng(0).integers(0, 256, (64, 64, 3), dtype=np.uint8)).save(p, quality=75)
+    info = inspect_image(p)
+    assert info["ok"] and info["jpeg_quality"] == 75 and len(info["phash"]) == 16
+    with Image.open(p) as im:
+        assert estimate_jpeg_quality(im) == 75
+    (tmp_path / "bad.jpg").write_bytes(p.read_bytes()[:200])
+    bad = inspect_image(tmp_path / "bad.jpg")
+    assert not bad["ok"] and bad["error"]
+
+
+def test_duplicate_search():
+    m = pd.DataFrame({
+        "image_id": ["a/1", "a/2", "a/3", "b/1"],
+        "class": ["a", "a", "a", "b"],
+        "split": ["train", "val", "train", "test"],
+        "sha256": ["s1", "s1", "s3", "s4"],
+        "phash": ["ffff000000000000", "ffff000000000001", "ffff000000000003", "0000ffffffffffff"],
+    })
+    near = find_near_duplicates(m, max_hamming=2)
+    assert set(zip(near["a"], near["b"])) == {("a/1", "a/2"), ("a/2", "a/3")}       # cross-split only
+    within = find_near_duplicates(m, max_hamming=2, cross_split_only=False)
+    assert ("a/1", "a/3") in set(zip(within["a"], within["b"]))
+    exact = find_exact_duplicates(m)
+    assert list(zip(exact["a"], exact["b"])) == [("a/1", "a/2")]

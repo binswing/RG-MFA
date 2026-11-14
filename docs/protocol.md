@@ -6,8 +6,11 @@ Items marked **(proposed)** are defaults from the plan review: confirm or change
 ## 1. Data
 
 - Split: TorchGeo / Neumann et al. 60/20/20 lists: 18,900 train / 6,300 val / 6,300 test.
-- Manifest SHA256: `<fill after scripts/prepare_splits.py>`
+- Manifest SHA256: `98711fa6b2dfa3d2e2f0d08b6cff3b0e455fd74ca59e6f55a7e02d2d9a17488e` (`data/splits/manifest.csv`, 2026-11-14).
+  The split lists are not class-stratified (test: 115–169 images per class).
 - Cross-split near-duplicates (pHash distance ≤ 4): **(proposed)** remove the val/test member from evaluation and report the count.
+  The audit (2026-11-14) found 4 such pairs, all same-label and visually confirmed. Removing them would affect 3 val images and 1 test image
+  (`results/tables/dataset_duplicates.csv`).
 - Preprocessing: resize 256→224 (no crop), ImageNet mean/std, flips + rot90 for training only. Identical for every model.
 
 ## 2. Corruptions
