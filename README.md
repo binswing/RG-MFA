@@ -31,7 +31,7 @@ RG-MFA/
 │   ├── engine/    trainer.py, evaluator.py                                       TV3 / TV4
 │   └── utils/     config.py, seed.py, runlog.py
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
-│   prepare_splits  audit_dataset  preview_corruptions  train  evaluate  run_matrix
+│   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  train  evaluate  run_matrix
 │   benchmark_efficiency  aggregate_results  stats  make_figures
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -46,6 +46,8 @@ RG-MFA/
 Reference environment: Python 3.14, torch 2.14.1 + torchvision built for **CUDA 12.6** (`cu126`).
 cu126 is the team default because CUDA 13 builds drop older GPUs such as Kaggle's P100; any driver
 supporting CUDA ≥ 12.6 works. On Kaggle/Colab keep the preinstalled torch and only run `pip install -e .`.
+That step replaces the preinstalled Pillow and OpenCV with the pinned versions, because corrupted images must be
+byte-identical on every machine. `scripts/verify_data.py` checks this against the eval-suite fingerprint.
 
 ```
 python -m venv .venv
@@ -61,13 +63,15 @@ pytest -q
 
 ## Data
 
-See [data/README.md](data/README.md), then:
+See [data/README.md](data/README.md). On every machine (laptop, Kaggle, Colab):
 
 ```
-python scripts/prepare_splits.py --root data/raw/NWPU-RESISC45
-python scripts/audit_dataset.py
-python scripts/preview_corruptions.py --n 8
+python scripts/download_data.py      # pinned TorchGeo files, SHA256-verified, unzipped into data/raw/
+python scripts/verify_data.py        # images + data/splits match the committed manifest (also after git pull)
 ```
+
+`data/splits/` (split lists, duplicate exclusions, manifest) is committed: never regenerate or edit it locally.
+TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corruptions.py`.
 
 ## Train and evaluate
 

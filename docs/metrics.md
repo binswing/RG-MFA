@@ -78,7 +78,7 @@ sample_SD = sqrt[Σ_r (m_r - mean)^2 / (R - 1)]
 
 Compute condition summaries for **each training seed first**, then calculate the mean ± sample SD of the same metric across seeds. Use `ddof=1`; SD is undefined for one seed (`null`/blank), so do not report `±0`. State n_seeds and the seed IDs. Between-seed SD is not a confidence interval; three runs alone do not establish statistical significance.
 
-For a later bootstrap analysis, resample **source image IDs**, keeping all clean/corrupted versions and paired predictions from both models together. Do not treat the 100,800 image versions as independent samples. Bootstrap analysis is not implemented in this phase-1 handoff.
+For a later bootstrap analysis, resample **source image IDs**, keeping all clean/corrupted versions and paired predictions from both models together. Do not treat the 100,768 image versions (6,298 test images × 16 conditions) as independent samples. Bootstrap analysis is not implemented in this phase-1 handoff.
 
 ## Reference alignment
 

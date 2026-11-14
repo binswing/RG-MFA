@@ -6,9 +6,9 @@
 - Every epoch: validate on clean val + seen-corrupted val (unseen NEVER), append to runs/<id>/log.csv
   (gate mean/entropy for gated models), save last.pt (resume) and best.pt (by cfg.select.metric).
 - Checkpoint = {state_dict, config, meta (rgmfa.utils.runlog.collect_meta), epoch, best_val}.
-- Per-epoch validation cost: clean + 3 seen families x 3 levels = 63,000 inferences, more than a
-  single-view training epoch. scripts/smoke_test.py estimates both options; consider clean + seen
-  level 2 only (25,200) per epoch and the full set on the final/best checkpoint.
+- Per-epoch validation cost: 6,296 val images x (clean + 3 seen families x 3 levels) = 62,960 inferences,
+  more than a single-view training epoch. scripts/smoke_test.py estimates both options; consider clean +
+  seen level 2 only (25,184) per epoch and the full set on the final/best checkpoint.
 """
 from __future__ import annotations
 
