@@ -1,0 +1,4 @@
+model_id,total_params_m,latency_batch1_ms,latency_batch64_ms_per_image,peak_vram_gib,device,dtype,warmup,iterations,repeats,notes
+B2,,,,,,,,,,
+A2,,,,,,,,,,
+P,,,,,,,,,,
