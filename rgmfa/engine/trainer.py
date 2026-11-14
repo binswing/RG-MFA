@@ -6,7 +6,24 @@
 - Every epoch: validate on clean val + seen-corrupted val (unseen NEVER), append to runs/<id>/log.csv
   (gate mean/entropy for gated models), save last.pt (resume) and best.pt (by cfg.select.metric).
 - Checkpoint = {state_dict, config, meta (rgmfa.utils.runlog.collect_meta), epoch, best_val}.
+- Per-epoch validation cost: clean + 3 seen families x 3 levels = 63,000 inferences, more than a
+  single-view training epoch. scripts/smoke_test.py estimates both options; consider clean + seen
+  level 2 only (25,200) per epoch and the full set on the final/best checkpoint.
 """
+from __future__ import annotations
+
+import torch
+
+
+def param_groups(model: torch.nn.Module, lr_backbone: float, lr_head: float) -> list[dict]:
+    """AdamW groups by name prefix: backbone.* at lr_backbone, everything else (fusion.*, classifier.*)
+    at lr_head. Fails loudly if a model breaks the naming convention."""
+    backbone = [p for n, p in model.named_parameters() if n.startswith("backbone.") and p.requires_grad]
+    head = [p for n, p in model.named_parameters() if not n.startswith("backbone.") and p.requires_grad]
+    if not backbone or not head:
+        raise ValueError("model must expose backbone.* and head (fusion.* / classifier.*) parameters")
+    return [{"params": backbone, "lr": lr_backbone, "name": "backbone"},
+            {"params": head, "lr": lr_head, "name": "head"}]
 
 
 def train(cfg: dict, seed: int, run_dir: str) -> dict:

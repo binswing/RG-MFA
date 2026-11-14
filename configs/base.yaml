@@ -29,7 +29,7 @@ train:
   consistency_lambda: 0.0
   epochs: 25                       # fixed length; cosine schedule runs to the end
   early_stopping: null             # don't cut a cosine schedule short; keep the best-on-val checkpoint instead
-  batch_size: 32                   # images per view; a 4 GB GPU probably needs 16 + grad_accum 2
+  batch_size: 32                   # images per view; 32 x 2 views + AMP peaks at 1.3 GB (smoke test, RTX 2050)
   grad_accum: 1
   optimizer: adamw
   lr_backbone: 1.0e-4
