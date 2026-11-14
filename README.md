@@ -48,9 +48,9 @@ cu126 is the team default because CUDA 13 builds drop older GPUs such as Kaggle'
 supporting CUDA ≥ 12.6 works. On Kaggle/Colab keep the preinstalled torch and only run `pip install -e .`.
 
 ```
-py -3.14 -m venv .venv
+python -m venv .venv
 .venv\Scripts\activate                # Windows; source .venv/bin/activate elsewhere
-pip install torch==2.14.1 torchvision --index-url https://download.pytorch.org/whl/cu126
+# install torch + torchvision for your CUDA version (command from pytorch.org/get-started), then:
 pip install -e ".[dev]"
 # or reproduce the exact package set:  pip install -r requirements-lock.txt && pip install -e . --no-deps
 python scripts/smoke_test.py           # env + GPU check, ResNet-18 one-batch, overfit, throughput/VRAM
