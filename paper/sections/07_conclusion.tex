@@ -1,8 +1,8 @@
-% Owner: TV1 + TV4
-% - Answer RQ1-RQ5 with evidence; state unsupported hypotheses plainly.
 \section{Conclusion}
 \label{sec:conclusion}
-The project defines an agreement-conditioned fusion hypothesis and a controlled
-evaluation plan. Conclusions about accuracy, generalization, agreement or cost
-remain pending. Replace this paragraph after the experiments with answers to
-the research questions, stating unsupported hypotheses and observed trade-offs.
+The proposed gate uses agreement across feature levels to select their weights.
+Its value depends on whether it improves accuracy on held-out corruptions while
+preserving clean accuracy and acceptable inference cost. Paired evaluation
+isolates the effect of agreement from augmentation and multi-scale fusion.
+\IfFileExists{tables/headline.tex}{\input{tables/headline}}{Evidence from trained
+checkpoints is still required to decide whether the prediction holds.}

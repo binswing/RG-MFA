@@ -4,15 +4,15 @@
 \label{sec:limitations}
 Synthetic corruptions do not establish generalization across all sensors,
 geographic regions or physical atmospheric conditions. In particular, a uniform
-haze veil is a simplified image transform, and motion blur is related to a seen
-blur family. One dataset/backbone and a small number of training seeds limit
+haze model approximates a uniform veil. Motion blur shares properties with
+Gaussian blur used in training. A single dataset and backbone limit
 external validity and statistical precision. Cross-layer agreement is not a
 calibrated reliability probability; dissimilar features may carry useful
 complementary information. Two-view training and learned fusion may add compute
 or trade clean quality for corruption performance.
 
-This phase-1 scaffold has no trained-model results, and several dataset/training
-modules on the integration base are still unimplemented. Its passing evaluation
-tests establish software behavior on artificial fixtures, not the research
-hypothesis. Novelty, statistical support and efficiency claims require the later
-experiments and a verified comparison with prior work.
+The source lists for NWPU-RESISC45~\cite{cheng2017resisc45,neumann2019indomain}
+lack geographic grouping. Duplicate screening can miss related views of the same
+site. Image-level intervals therefore describe the sampled scenes under the
+chosen split. Model-only timings omit decoding, corruption and host-to-device
+transfer, which also contribute to application latency.
