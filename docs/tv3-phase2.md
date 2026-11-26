@@ -40,7 +40,33 @@ Validation of the 62,960 clean+seen inferences takes about 2 minutes per epoch a
 
 ## B0 seed 42
 
-Full run (25 epochs) in progress. Results will be added here with `runs/B0_seed42/` (config, log, meta, val evaluation).
+25 epochs on the full train split (18,900 images) on the RTX 2050: AMP, batch 32, `data.num_workers=2`.
+Training took **1.84 GPU-hours**: per epoch, ≈75 s training and ≈190 s validation. Validation is limited by CPU-side decoding
+and corruption with 2 workers. The best epoch was **24**, the last one. The numbers below come from `scripts/evaluate.py` on
+`best.pt` in fp32: selection 0.82973, against 0.82972 under AMP during training. They are validation only, from one seed.
+
+| Val | Accuracy (%) | Macro-F1 (%) |
+| --- | --- | --- |
+| Clean | 96.16 | 96.07 |
+| Mean of 9 seen conditions | 69.79 | |
+| **Selection score** | **0.8297** | |
+
+| Seen family (param) | L1 | L2 | L3 |
+| --- | --- | --- | --- |
+| gaussian_noise (σ 0.03 / 0.07 / 0.12) | 81.73 | 34.07 | 12.87 |
+| gaussian_blur (σ 0.8 / 1.6 / 2.4) | 93.11 | 74.17 | 54.37 |
+| jpeg (q 80 / 50 / 20) | 95.97 | 94.98 | 86.85 |
+
+- Seen accuracy peaked at epoch 1 (72.65 %, with clean 90.25 %) and then stayed at 64–70 % while clean rose to 96 %.
+  Selection still picked the last epoch, because clean gains outweigh the seen loss.
+- The selection score is flat over the last four epochs (0.8274–0.8297). Nothing suggests 25 epochs is too long for B0.
+- Committed: `runs/B0_seed42/` config.yaml, meta.json, log.csv, eval_val.json, eval_val_conditions.csv and
+  eval_val_per_class.csv. Kept local (git-ignored): `best.pt` (SHA256 `2fa4d395…0696`), `last.pt` and `predictions_val.npz`.
+  On Windows these files are written with CRLF, and eval_val.json records the SHA256 of config.yaml and meta.json.
+  `.gitattributes` therefore stores `runs/**` byte-exact (`-text`), so those hashes stay valid after a checkout on any OS.
+- Provenance: meta.json records `git_commit 61f367b`, dirty, because training started from the working tree before `c765984`
+  was committed. Every code file was last modified at 19:22, before the 19:29 start, and `c765984` contains them unchanged.
+  The evaluation's `code_dirty: true` comes from the untracked run folder itself (finding 5).
 
 ## Findings for the team
 
@@ -57,9 +83,29 @@ Full run (25 epochs) in progress. Results will be added here with `runs/B0_seed4
 3. **Suite fingerprint differs between machines.** `verify_data.py` on this laptop gives
    `415b41fe…5d62`; TV2's notes recorded `6e865bd0…9697` before Pillow/OpenCV were pinned. Everyone should run
    `pip install -e .` (pinned versions), then `python scripts/verify_data.py`, and compare before the fingerprint is written at the freeze.
+4. **Seen severities are unbalanced for B0 (TV2, protocol §2).** The calibration aim is that at each level the three seen
+   families cost B0 a similar amount of accuracy. B0's drop from clean (96.16 %), in percentage points:
+
+   | Level | gaussian_noise | gaussian_blur | jpeg |
+   | --- | --- | --- | --- |
+   | L1 | −14.4 | −3.0 | −0.2 |
+   | L2 | −62.1 | −22.0 | −1.2 |
+   | L3 | −83.3 | −41.8 | −9.3 |
+
+   JPEG L1 and L2 barely change B0. Noise L3 leaves 12.9 % (chance is 2.2 %), so the seen mean is driven mostly by noise.
+   This supports TV2's open item on JPEG levels (candidates around q = 60/30/10), and suggests milder noise levels.
+   The decision belongs to TV2 and the team. **Timing matters:** every run picks `best.pt` by the seen val conditions, so
+   settle the levels (new suite `version` + decisions.md entry) before the two-view runs. B0 would then need re-evaluation,
+   and a retrain if its best epoch should be re-selected under the new suite: only `best.pt` and the epoch-24 `last.pt` are kept.
+5. **Dirty flag.** `git status --porcelain` counts untracked files, so a run's own new `runs/<id>/` folder marked its
+   evaluation, and every later run, as dirty. Fixed for training: `runlog.git_dirty()` ignores `runs/` and `results/`, still
+   catches new untracked code, and has a test. TV4's evaluator (`rgmfa/engine/evaluator.py`, `code_dirty`) has the same line.
+   TV4 can call `git_dirty()` there.
 
 ## Next (phase 3)
 
 - Train B1 and B2 at seed 42, the λ grid (`B2_lam1_seed42`, `B2_lam12_seed42`), then A1, A2 and P.
-  On this laptop expect ≈1.9 h per two-view run (≈2.3 min training + ≈2.2 min validation per epoch, 25 epochs).
+  With 2 workers on this laptop, expect ≈2.3 h per two-view run: ≈135 s training (279 img/s, both views) plus ≈190 s
+  validation per epoch, as measured in B0, for 25 epochs. That is ≈16 h for B1, B2, the λ grid, A1, A2 and P at seed 42,
+  and ≈14 h more for B2, A2 and P at seeds 123 and 2026. Kaggle (4 workers) should be faster.
 - Share checkpoints: a storage URL and SHA256 per `best.pt` are still needed (weights are git-ignored).

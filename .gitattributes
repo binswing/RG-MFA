@@ -5,3 +5,5 @@ paper/vendor_readme.txt -text
 paper/vendor_history.txt -text
 # Split lists + manifest are hashed (SHA256SUMS; runs log sha256(manifest.csv)): LF on every OS.
 data/splits/** text eol=lf
+# eval_*.json records the sha256 of the run's config.yaml and meta.json: store run files byte-exact (no EOL conversion).
+runs/** -text
