@@ -14,14 +14,22 @@ import torchvision
 
 REPO = Path(__file__).resolve().parents[2]
 _PACKAGES = ("numpy", "pillow", "opencv-python-headless", "scikit-learn", "scikit-image", "pyyaml")
+OUTPUT_DIRS = ("runs", "results")  # written by runs and reports, not code
 
 
-def _git(*args: str) -> str | None:
+def _git(*args: str, cwd: Path = REPO) -> str | None:
     try:
-        out = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, timeout=10)
+        out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=10)
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def git_dirty(repo: Path = REPO) -> bool | None:
+    """True if any file outside OUTPUT_DIRS differs from HEAD (new untracked code counts). Without the
+    exclusion, a run's own new folder would mark its evaluation, and every later run, as dirty."""
+    status = _git("status", "--porcelain", "--", ".", *(f":(exclude){d}" for d in OUTPUT_DIRS), cwd=repo)
+    return None if status is None else bool(status)
 
 
 def _sha256(path: Path) -> str | None:
@@ -45,11 +53,10 @@ def gpu_info() -> dict:
 def collect_meta(cfg: dict | None = None) -> dict:
     """git commit (+ dirty flag), split manifest sha256, eval-suite version and fingerprint, library
     versions, GPU name + VRAM, start time. Missing pieces (no git, no splits yet) are recorded as None."""
-    status = _git("status", "--porcelain")
     meta = {
         "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": None if status is None else bool(status),
+        "git_dirty": git_dirty(),
         "python": platform.python_version(),
         "os": platform.platform(),
         "cpu_count": os.cpu_count(),

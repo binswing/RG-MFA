@@ -73,14 +73,30 @@ python scripts/verify_data.py        # images + data/splits match the committed 
 `data/splits/` (split lists, duplicate exclusions, manifest) is committed: never regenerate or edit it locally.
 TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corruptions.py`.
 
+## Train
+
+Each run trains one config with one seed into `runs/<name>_seed<seed>/`. The folder holds
+`config.yaml` (resolved), `meta.json`, `log.csv` (one row per epoch), `last.pt` (for resuming) and
+`best.pt` (the epoch with the best validation selection score). An interrupted run continues from
+`last.pt` when the same command is started again.
+
+```sh
+python scripts/train.py --config configs/experiments/B0_resnet18.yaml --seed 42
+python scripts/run_matrix.py --configs B0 B1 B2 --seeds 42          # train + val evaluation, skips finished runs
+python scripts/train.py --config configs/experiments/B2_aug_js.yaml --seed 42 --variant lam12 --set train.consistency_lambda=12.0
+```
+
+`--set section.key=value` overrides the config, and the run's `config.yaml` records it. Use `--variant` for runs
+outside the main matrix (λ grid, data fraction), so the report lists them separately.
+**Windows:** each DataLoader worker loads PyTorch and CUDA and commits about 1.2 GB. On a 16 GB machine, use
+`--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
+Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
+
 ## Evaluate checkpoints
 
-Run commands from the repository root. TV3 supplies the validation-selected checkpoint
-as `runs/<model>_seed<seed>/best.pt` with `state_dict` and the resolved `config`.
-TV1 supplies the multiscale implementations for A1, A2 and P. The current master
-includes the ResNet-18 baseline, data pipeline and split manifests. Training and
-multiscale model implementations are pending. See the [experiment plan](docs/experiment_plan.md)
-for the run matrix and checkpoint handoff.
+Run commands from the repository root. Training writes the validation-selected checkpoint
+as `runs/<model>_seed<seed>/best.pt`, with `state_dict` and the resolved `config`.
+See the [experiment plan](docs/experiment_plan.md) for the run matrix and checkpoint handoff.
 
 ```sh
 python scripts/evaluate.py --run runs/B0_seed42 --checkpoint best.pt --split val
