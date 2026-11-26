@@ -58,6 +58,11 @@ Noise floor: one accuracy on the 6,298 test images at about 90% has a standard e
 
 - **H1 (P > B2), H3 (P > A2)** are *supported* only if the seed-mean difference on the primary endpoint is > 0 **and** the paired bootstrap 95% CI excludes 0 (resample image IDs, average over seeds; `scripts/stats.py`). Otherwise they are reported as *not supported*.
 - **H4**: clean-accuracy drop of P vs B2 ≤ 1.0 pp (seed mean).
+- **Agreement check before reading H3 (proposed):** P's agreement values start near 0, because h2, h3 and h4 come from
+  separately initialised projections (measured −0.05 to 0.07 at initialisation). A2 vs P tests the agreement cue only if, after
+  training, these values have moved away from 0 and differ between conditions. Report their distribution
+  (`gate_distribution.csv` from `scripts/make_figures.py`). If they stay near 0, report A2 vs P as uninformative about agreement,
+  not as evidence against it. The gate already receives [h2; h3; h4], so agreement adds an explicit cue, not new information.
 - **Go/No-Go at the freeze** (plan 15.1) uses validation numbers only.
 
 ## 6. Test-set access log

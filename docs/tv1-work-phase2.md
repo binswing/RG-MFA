@@ -109,3 +109,22 @@ python scripts/smoke_test.py
   1. Complete full-text verification for `docs/novelty_matrix.md` and update `paper/references.bib`.
   2. Draft `paper/sections/01_introduction.tex`, `02_related_work.tex`, and the architecture section of `03_method.tex` (with updated architecture diagram reflecting leave-one-out agreement and `GELU` activation).
   3. Participate in validation pilot analysis (`B2` / `A0` / `A1` / `A1c` / `A2` / `P`) and gate-collapse diagnostics prior to `DESIGN FREEZE`.
+
+---
+
+## 5. Review fixes (26 November 2026)
+
+- **Stray import removed:** `backbone.py` no longer has `from turtle import forward`, an unused editor auto-import that loaded
+  the Tk GUI toolkit on every model build and failed on Python builds without Tk.
+- **Naming convention made explicit and enforced:** parameters are `backbone.*`, `projector.*`, `fusion.*` or `classifier.*`.
+  `trainer.param_groups` now refuses any other prefix. `tests/test_models.py` checks that the projector receives gradients
+  and that every parameter lands in a learning-rate group, for all six fusions.
+- **Agreement design note:** h2, h3 and h4 come from separately initialised projections, so a_i is ≈0 at initialisation
+  (measured −0.05 to 0.07). The gate in A2 already sees [h2; h3; h4], so P adds an explicit cue, not new information.
+  `docs/protocol.md` §5 now says to check that the trained agreement distribution has moved away from 0 before reading
+  A2 vs P. `paper/sections/03_method.tex` asks for this framing.
+- **Novelty matrix:** the indentation that made GitHub render the file as a code block is removed. MDC-MobileNetV3 was verified
+  from its full text. REOBench, Mei et al. (AID-NN) and Mehra et al. were added. **IMFF and CBCAM (Sensors 2026, cosine-similarity
+  cross-attention) still need a reader with browser or library access before the novelty claim is written.**
+- **Integration (merged with master `267e388`):** all model tests pass. A P checkpoint goes through TV4's evaluator with gates and
+  agreement saved. Two-view batch 32+32 with AMP on an RTX 2050 runs at 349 img/s (P) vs 353 img/s (B-baseline), peak 0.97 GiB.

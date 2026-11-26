@@ -2,6 +2,9 @@
 % - Feature taps + projection (Eq. h_i), leave-one-out agreement (Eq. a_i), gate, fusion, classifier.
 % - Two-view training: CE + lambda * JS. Architecture figure.
 % - Parameter / FLOP overhead of the head.
+% - Frame a_i as an explicit cue, not new information: the gate already sees [h2;h3;h4] and a_i is a function
+%   of them, so P vs A2 tests an inductive bias. Say that a_i is ~0 at initialisation (separate projections)
+%   and show its trained distribution per condition (protocol section 5, agreement check).
 \section{Proposed Method}
 \label{sec:method}
 TODO.

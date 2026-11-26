@@ -1,6 +1,4 @@
 """ResNet-18 feature taps for layer2/3/4.  Owner: TV1 (plan phase 2)."""
-from turtle import forward
-
 import torch
 import torch.nn as nn
 

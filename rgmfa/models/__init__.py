@@ -1,6 +1,8 @@
 """Model registry. Every model's forward returns a dict:
     {"logits": [B, 45], "gates": [B, 3] | None, "agreement": [B, 3] | None}
-and names its parameters backbone.* / fusion.* / classifier.* (optimizer param groups rely on it).
+and names its parameters backbone.* / projector.* / fusion.* / classifier.*. The optimizer's param
+groups rely on it: backbone.* trains at lr_backbone, the rest (the head) at lr_head, and any other
+prefix is an error (rgmfa.engine.trainer.param_groups).
 """
 from __future__ import annotations
 
