@@ -1,5 +1,5 @@
 _base_: ../base.yaml
-name: X_augmix      # OPTIONAL (level 3): ResNet-18 + AugMix + JS (3 views, as in Hendrycks et al. 2020).
+name: X            # OPTIONAL (level 3): ResNet-18 + AugMix + JS (3 views, as in Hendrycks et al. 2020).
 # AugMix ops must NOT include any eval-suite corruption. Report its training budget next to B2's.
 model: {fusion: layer4}
 train: {two_view: true, corruption: augmix, augmix_views: 3, consistency_lambda: 12.0}

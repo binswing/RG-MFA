@@ -1,4 +1,4 @@
-"""Phase-1 evaluation of exported predictions -> eval_<split>.json + paired predictions.
+"""Evaluate a checkpoint or exported predictions on the selected split.
 
 --split test only works after the design-freeze entry exists in docs/decisions.md.
 
@@ -17,8 +17,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--run", required=True)
     p.add_argument("--split", choices=["val", "test"], default="val")
-    p.add_argument("--checkpoint", default="best.pt", help="CSV provenance only; weights are not loaded")
-    p.add_argument("--predictions", help="CSV; default: <run>/predictions_<split>.csv")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--checkpoint", help="Weights relative to the run or an absolute path (default: best.pt)")
+    source.add_argument("--predictions", help="Score this predictions CSV instead of the checkpoint "
+                                              "(records no checkpoint hash; not accepted for the final test report)")
+    p.add_argument("--data-root", help="Override the checkpoint's image directory")
+    p.add_argument("--device", help="Inference device, e.g. cpu or cuda")
+    p.add_argument("--batch-size", type=int)
+    p.add_argument("--workers", type=int)
     p.add_argument("--classes", default=None, help="Ordered classes.txt (45 labels)")
     p.add_argument("--manifest", default=None,
                    help="split list to check every image against; real data defaults to data/splits/<split>.txt")
@@ -28,7 +34,9 @@ def main() -> None:
     p.add_argument("--data-kind", choices=["real", "synthetic_smoke"], default="real")
     a = p.parse_args()
     try:
-        result = evaluate(a.run, a.split, a.suite, checkpoint=a.checkpoint,
+        result = evaluate(a.run, a.split, a.suite, checkpoint=a.checkpoint or "best.pt",
+                          device=a.device, data_root=a.data_root,
+                          batch_size=a.batch_size, workers=a.workers,
                           predictions_path=a.predictions, classes_path=a.classes, manifest_path=a.manifest,
                           include_unseen=a.include_unseen, allow_partial=a.allow_partial, data_kind=a.data_kind)
     except (ValueError, OSError, KeyError, TypeError) as error:

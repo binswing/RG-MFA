@@ -1,6 +1,6 @@
-# TV4 experiment plan and phase 1 handoff
+# Evaluation and reporting plan
 
-Status: **pre-experiment**, 14 November 2026. Integration base: `origin/master` (`9b3be14`). This branch implements member 4's first milestone: metrics, an evaluation skeleton, LNCS source, experiment tracking and empty result tables. It does not implement another member's dataset, corruption, model or training module.
+Integration base: `origin/master` (`cc89740`), 18 November 2026. Evaluation and reporting are implemented. Trained-model measurements are pending.
 
 ## Protocol authority and differences from the initial Word plan
 
@@ -61,51 +61,67 @@ Software indices are 0,1,2; clean=-1. Corruption applies after resize to 224 and
 
 Clean + nine seen validation conditions require 62,960 forward evaluations (6,296 × 10) on the full validation split; clean + all fifteen corrupted conditions require 100,768 (6,298 × 16) on the test split per training seed. The suggested extra unseen family in the YAML is only a comment. Adding it requires review/versioning and updates condition counts/mean weights; it is not silently part of this suite.
 
-## Evaluation interfaces and artifacts
+## Checkpoint handoff and evaluation
 
-`rgmfa.metrics` preserves the existing `accuracy(pred,target)`, `macro_f1(pred,target,K)`, `confusion(pred,target,K)`, `mean_over_conditions(acc,families)`, `worst_condition(acc)` APIs. Detailed metrics and sample seed SD are also available. Definitions and limitations are in `docs/metrics.md`.
+TV3 provides one directory per row of `experiments/index.csv`. Include the validation-selected
+`best.pt` with a strict model `state_dict` and resolved training `config` (model name, model
+settings, data and evaluation settings), plus config.yaml, training log, metadata, checkpoint
+SHA-256 and hardware time. Use the committed class order. TV1's fusion model must be
+available through `rgmfa.models.build_model` for each multiscale run.
+Start with B0, B1, B2 and P at seed 42, then include A1 and A2 for ablation. If resources allow,
+repeat B2, A2 and P with seeds 123 and 2026. Register missing/failed runs with a reason.
 
-`evaluate_model(model, loaders, num_classes=45, device=...)` receives condition loaders with batch keys `image`, `label`, `image_id`. A model returns a logits tensor or the repository dict with `logits`, optional `gates`/`agreement`. TV3 loads the checkpoint and moves the model onto device; TV2 supplies deterministic preprocessing/loaders. The adapter uses eval/inference mode, checks shape/finite values and restores the previous train/eval flag. It collects optional [B,3] gate/agreement arrays for paired analysis.
+Run directories are named after the config's `name`: `<Model>_seed<N>` for the main matrix
+(`X_seed42` for the AugMix baseline). Variants of a model are `<Model>_<variant>_seed<N>`, for
+example the λ grid `B2_lam1_seed42` and `B2_lam12_seed42` (λ = 4, the config default, is
+`B2_seed42` itself) or a data-fraction run `P_frac25_seed42`. The report generator lists
+variants in `tables/variant_runs.csv` and keeps them out of the main tables, statistics and
+figures. Any other directory name holding an evaluation is an error. If λ ≠ 4 is chosen,
+record it in `docs/decisions.md`, set it in the B2/A0–P configs, rename the λ = 4 folder to
+`B2_lam4_seed42` and train a new `B2_seed42`.
 
-Phase-1 CLI scores exported CSV, not a checkpoint directly. CSV schema:
+Score checkpoints with `scripts/evaluate.py --checkpoint`. A predictions CSV is used only
+when passed with `--predictions`. Its report has no checkpoint hash, and the final test report
+refuses it.
 
-```csv
-image_id,y_true,y_pred,condition,level_idx
-airplane/airplane_001.jpg,0,0,clean,-1
-airplane/airplane_001.jpg,0,1,gaussian_noise,0
-```
+The [root README](../README.md) gives the commands. Checkpoint evaluation reconstructs
+the model offline, strictly restores weights and uses TV2's deterministic condition datasets.
+The CSV route accepts an existing export with one prediction per image and condition.
+Both use the same classifier metrics and check the manifest. JSON records fractions,
+condition/per-class CSV files use percent, and NPZ retains aligned IDs, labels, predictions
+and available gate/agreement values. Each run directory keeps separate val and test files.
 
-One file must contain one model/checkpoint, training seed and split. Every condition uses exactly the same IDs and ground truths. Duplicate IDs, unknown conditions, invalid labels, missing clean and incomplete scope are errors. `--allow-partial` is for validation smoke only. Keep source predictions so later errors/statistics can be paired by image ID.
+## Pilot and ablation review
 
-Pre-freeze reports contain only clean/seen scope. `suite_complete` means the selected scope is complete; `full_suite_complete` requires all seen/unseen conditions. Overall/worst/drop are undefined until the full suite exists; unseen is undefined until all unseen conditions exist. A partial smoke does not produce a checkpoint-selection score. These fields must not be mistaken for a full benchmark.
+Use clean and all nine seen validation conditions. Read the per-seed selection scores in
+`tables/run_index.csv` and the matched-seed selection deltas in `tables/ablation.csv`.
+Compare P with both B2 and A2. If both comparisons improve, review clean loss and latency
+before retaining P. If A2 leads, examine the agreement input and these models' gate
+distributions. If B2 leads, document the negative finding and check the data and losses
+on validation. Record the team's actual choice and config in `docs/decisions.md`.
+The report generator does not freeze the design.
 
-The CLI rejects test/unseen before a real `DESIGN FREEZE:` decision. The commented example in `docs/decisions.md` does not count. Final test requires real data, a full suite, an actual split list and suite fingerprint. The low-level measurement API does not itself inspect the decision log, so integration callers remain responsible for protocol compliance.
+## Final evidence
 
-Artifacts preserve repository naming:
+The aggregation command accepts complete, real evaluations using canonical split IDs.
+It checks suite, class mapping, sample counts and split hashes across runs. Different
+training seeds are independent runs; report each model's mean, sample SD and seed list.
+Paired statistics use seeds shared by the two models. Resample source image IDs across
+all severity levels and seeds jointly. The 95% percentile interval describes variability
+across images conditional on the observed seeds. Exact two-sided McNemar results are
+exploratory per condition and seed; they are not multiplicity-adjusted.
 
-- `eval_val.json` / `eval_test.json`: raw fraction scores, 45-class confusion/per-class results, completeness, metadata and source-file hashes.
-- `eval_<split>_conditions.csv`: condition Accuracy/Macro-F1 in percent.
-- `eval_<split>_per_class.csv`: class precision/recall/F1 in percent, support.
-- `predictions_<split>.npz`: `image_ids[N]`, `targets[N]`, `predictions[C,N]`, `conditions[C]`, `level_indices[C]`, `class_names[K]`, optional gates/agreement `[C,N,3]`. Arrays load with `allow_pickle=False`; IDs are sorted consistently.
+Figures show severity, corruption family, row-normalized confusion and available gate
+weights. Seen and held-out (unseen) families are kept apart in the severity curves, the
+confusion matrices (`confusion_seen`, `confusion_unseen`) and the per-class F1 changes.
+A matched B2/P comparison also exports counts of four correctness outcomes,
+per-class F1 changes and deterministic examples from the lowest shared seed. Supplying
+the original image root adds an illustrated grid. Inspect the paired images before
+attributing an error to texture, scale or blur. Supplying a timing CSV adds the clean
+quality/latency plot. Benchmarks time model forwards at batch 1 and 64 with CUDA
+synchronization, fixed inputs and one precision/hardware setting per CSV. CPU memory is
+left blank. Run AMP separately with `--precision amp --out <fresh.csv>`.
 
-Existing output artifacts are never overwritten. Checkpoint/config assembly and selection remain TV2/TV3 integration work: `--checkpoint` is provenance only in the CSV route, explicitly marked `checkpoint_inference=false`. Full automatic checkpoint evaluation is the next milestone; the current CLI fails clearly if the prediction export is absent.
-
-## Tables, statistics and paper
-
-`scripts/aggregate_results.py --init-templates` generates five empty CSV templates and four LNCS tables from the declared model/condition matrix. Existing files are protected. Use a fresh `--output-root` when regenerating. Automatic aggregation of measured multi-run results, figures and paired statistics remain later milestones. Never type research numbers manually into generated paper tables or use the synthetic smoke fixture as model evidence.
-
-Compute condition means per training seed first, then mean ± sample SD across seeds. One seed has undefined SD. The proposed hypothesis rules in `docs/protocol.md` require a paired image-ID bootstrap CI; seed SD alone does not satisfy them. Resample all corruptions of an image together, retaining paired predictions across models. Do not infer significance from tiny positive deltas.
-
-Efficiency later: same GPU/CPU, libraries, dtype and input size; batch 1 and batch 64 are separate settings. Suggested 50 warm-up, 200 timed iterations, three repetitions, synchronization for CUDA timing. State model-only versus end-to-end scope, mean/SD or median/p95, total/trainable parameters and allocated/reserved peak memory in GiB. Record actual hardware/runtime and compare quality/cost jointly. No efficiency numbers are available now.
-
-Paper keeps `paper/sections/` ownership. TV4 adds metrics, provisional abstract, results templates, limitations and disclosure; TV1's introduction/related-work/method and TV2/TV3's dataset/training text remain pending. Official Springer class/style are bundled unchanged with provenance in `paper/THIRD_PARTY.md`. Do not modify margins, font sizes or claim novelty before the literature review.
-
-## Acceptance and next handoffs
-
-- Phase 1: metrics/tests, runnable CSV smoke, model adapter, empty tables, experiment index and LNCS source.
-- TV2 next: real audited split/class lists, deterministic corruption implementation and reviewed fingerprint.
-- TV3 next: working model/registry, checkpoint/config/meta convention and an initial trained checkpoint. Its independent remote branch has not been merged into this TV4 branch.
-- TV4 next: assemble checkpoint/dataset CLI after those interfaces exist, then plots/aggregation/error analysis, final statistics and measured efficiency.
-- Group review next: agree endpoint/selection/extra controls and record freeze before unseen/test. TV4 does not create a freeze decision on the group's behalf.
-
-See `docs/tv4_verification.md` for exact checks and known baseline failures. Source-only LNCS delivery still requires compilation and visual inspection on Overleaf/TeX before any PDF submission.
+Review the generated paper's abstract, tables, figures, limitations and interpretation,
+include unsuccessful experiments, add all authors' sections and verify citations. The
+report requires the real checkpoints/predictions and measured timing to support claims.

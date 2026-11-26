@@ -7,13 +7,16 @@ Owner: TV4.  Usage:
 """
 import argparse
 import csv
+import sys
 from pathlib import Path
 
 import yaml
 
 
 REPO = Path(__file__).resolve().parents[1]
-MODELS = ("B0", "B1", "B2", "A0", "A1", "A1c", "A2", "P", "X")
+sys.path.insert(0, str(REPO))
+from rgmfa.engine.reports import MODELS
+from rgmfa.engine.tables import aggregate
 
 
 def init_templates(root: Path):
@@ -84,15 +87,18 @@ def main() -> None:
     p.add_argument("--split", choices=["val", "test"], default="val")
     p.add_argument("--runs-dir", default="runs")
     p.add_argument("--init-templates", action="store_true", help="Phase 1: create empty CSV/LNCS templates")
-    p.add_argument("--output-root", type=Path, default=REPO)
+    p.add_argument("--output-root", type=Path, help="Fresh directory for the report or template tree")
+    p.add_argument("--efficiency", type=Path, help="Optional benchmark_efficiency.py CSV")
     a = p.parse_args()
-    if not a.init_templates:
-        p.error("Phase 1 provides --init-templates; measured multi-run aggregation is a later milestone")
+    out = a.output_root or (REPO if a.init_templates else REPO / "results" / f"report_{a.split}")
     try:
-        init_templates(a.output_root)
+        if a.init_templates:
+            init_templates(out)
+        else:
+            aggregate(a.runs_dir, a.split, out, a.efficiency)
     except (OSError, ValueError) as error:
         p.error(str(error))
-    print(f"Created empty result templates under {a.output_root}")
+    print(out)
 
 
 if __name__ == "__main__":  # required on Windows (DataLoader workers use spawn)

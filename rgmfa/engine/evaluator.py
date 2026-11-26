@@ -1,4 +1,4 @@
-"""TV4 phase 1: paired predictions and a PyTorch model/dataloader boundary.
+"""Checkpoint inference and evaluation of paired prediction exports.
 
 Level indices: corruptions 0,1,2; clean=-1. JSON scores are fractions;
 CSV *_pct fields are percent, *_pp fields are percentage points.
@@ -17,6 +17,8 @@ import platform
 import re
 import shutil
 import subprocess
+import tempfile
+from contextlib import nullcontext
 
 import numpy as np
 import yaml
@@ -231,11 +233,30 @@ def write_reports(report, rows, run_dir, split, metadata):
             class_rows.append({**key, "class_id": cls["class_id"], "class_name": report["class_names"][cls["class_id"]],
                                "support": cls["support"],
                                **{name + "_pct": 100 * cls[name] for name in ("precision", "recall", "f1")}})
-    serialized = json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False)
-    paths[0].write_text(serialized + "\n", encoding="utf-8")
-    _write_csv(paths[1], condition_rows)
-    _write_csv(paths[2], class_rows)
-    np.savez_compressed(paths[3], **arrays)
+    # Readers discover runs by JSON. Publish that file last, after its paired arrays and tables.
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        staged = [Path(tmp) / p.name for p in paths]
+        np.savez_compressed(staged[3], **arrays)
+        payload["paired_predictions_sha256"] = file_sha256(staged[3])
+        staged[0].write_text(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+        _write_csv(staged[1], condition_rows)
+        _write_csv(staged[2], class_rows)
+        lock = out / f".eval_{split}.lock"
+        with lock.open("x"):
+            pass
+        published = []
+        try:
+            if any(path.exists() for path in paths):
+                raise FileExistsError("Evaluation artifacts already exist")
+            for index in (3, 1, 2, 0):
+                staged[index].rename(paths[index])
+                published.append(paths[index])
+        except OSError:
+            for path in published:
+                path.unlink()
+            raise
+        finally:
+            lock.unlink()
 
 
 def file_sha256(path):
@@ -272,13 +293,35 @@ def read_split(path, class_names):
     return labels
 
 
+def load_checkpoint(path, device):
+    """Restore the trainer's checkpoint without downloading pretrained weights."""
+    import torch
+    from rgmfa.models import build_model
+
+    if not path.is_file():
+        raise FileNotFoundError(f"No checkpoint at {path}. Supply TV3's best.pt or --predictions CSV.")
+    # collect_meta records torch.__version__, a TorchVersion string subclass.
+    safe_globals = getattr(torch.serialization, "safe_globals", None)
+    with safe_globals([torch.torch_version.TorchVersion]) if safe_globals else nullcontext():
+        saved = torch.load(path, map_location="cpu", weights_only=True)
+    cfg = saved["config"]
+    if "_base_" in cfg or "model" not in cfg:
+        raise ValueError("Checkpoint needs the resolved training config")
+    model = build_model({**cfg["model"], "weights": None}, cfg.get("data", {}).get("num_classes", 45))
+    model.load_state_dict(saved["state_dict"], strict=True)
+    return model.to(device).eval(), cfg
+
+
 def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
              checkpoint="best.pt", predictions_path=None, classes_path=None, manifest_path=None,
-             include_unseen=False, allow_partial=False, data_kind="real", decisions_path=None) -> dict:
-    """Score CSV predictions. Model inference is available through evaluate_model.
+             include_unseen=False, allow_partial=False, data_kind="real", decisions_path=None,
+             device=None, data_root=None, batch_size=None, workers=None) -> dict:
+    """Restore the run's checkpoint and score it, or score the predictions CSV passed as `predictions_path`.
 
-    Checkpoint argument records provenance if present; this CSV path never loads
-    weights. Dataset/model assembly awaits TV2/TV3's implementations.
+    A CSV is only used when it is passed explicitly: a file left in the run directory is never picked
+    up instead of the checkpoint. A CSV-scored report records checkpoint_inference=false and no
+    checkpoint hash, because the evaluator never saw the weights behind it; such runs cannot enter
+    the final test report (rgmfa.engine.reports.read_runs).
 
     Real data is always checked image by image against a split list (default
     data/splits/<split>.txt), so a run that skipped images cannot be scored as
@@ -294,11 +337,30 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
         raise ValueError("Final test requires real predictions and a complete suite")
     include_unseen = include_unseen or split == "test"
     run = Path(run_dir)
+    if (run / f"eval_{split}.json").exists():
+        raise FileExistsError("Evaluation artifacts already exist; use a new run/output directory")
+    checkpoint_path = run / checkpoint
+    identity = {}
+    if predictions_path is None:
+        import torch
+        from torch.utils.data import DataLoader
+        from rgmfa.data.dataset import condition_datasets, resolve_path
+
+        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        model, cfg = load_checkpoint(checkpoint_path, device)
+        data = cfg.setdefault("data", {})
+        if data_root:
+            data["root"] = str(data_root)
+        if classes_path or manifest_path:
+            raise ValueError("Checkpoint inference uses classes and IDs from config.data.splits_dir")
+        split_dir = resolve_path(data.get("splits_dir", SPLITS_DIR))
+        classes_path, manifest_path = split_dir / "classes.txt", split_dir / f"{split}.txt"
+        suite_path = resolve_path(suite_path or cfg.get("eval", {}).get("suite", "configs/corruptions/eval_suite.yaml"))
+        identity = {"model_id": cfg.get("name"), "device": str(device),
+                    "image_size": data.get("image_size", 224), "training_seed": cfg.get("seed")}
     suite_path = Path(suite_path or REPO / "configs/corruptions/eval_suite.yaml")
     classes_path = Path(classes_path or SPLITS_DIR / "classes.txt")
-    predictions_path = Path(predictions_path or run / f"predictions_{split}.csv")
-    if not predictions_path.is_file():
-        raise ValueError("Phase-1 evaluator needs --predictions CSV. TV2/TV3 checkpoint/data assembly is pending; use evaluate_model with supplied model/loaders.")
+    predictions_path = Path(predictions_path) if predictions_path else None
     suite = load_suite(suite_path)
     class_names = classes_path.read_text(encoding="utf-8-sig").splitlines()
     if len(class_names) != 45:
@@ -312,15 +374,23 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
                              "(TV2) or --manifest, so that every image is checked as scored")
         manifest_path = canonical_manifest
     manifest = read_split(manifest_path, class_names) if manifest_path else None
-    with predictions_path.open(newline="", encoding="utf-8-sig") as stream:
-        rows = list(csv.DictReader(stream))
+    if predictions_path is not None:
+        with predictions_path.open(newline="", encoding="utf-8-sig") as stream:
+            rows = list(csv.DictReader(stream))
+    else:
+        groups = ("seen", "unseen") if include_unseen else ("seen",)
+        datasets = condition_datasets(cfg, split, suite_path, groups)
+        loaders = {key: DataLoader(dataset, batch_size=batch_size or cfg.get("eval", {}).get("batch_size", 128),
+                                   num_workers=workers if workers is not None else data.get("num_workers", 0))
+                   for key, dataset in datasets.items()}
+        rows = evaluate_model(model, loaders, num_classes=len(class_names), device=device)
     report = evaluate_predictions(rows, suite, class_names, include_unseen=include_unseen,
                                   allow_partial=allow_partial, manifest=manifest)
-    checkpoint_path = run / checkpoint
-    metadata = {"created_utc": datetime.now(timezone.utc).isoformat(), "split": split,
+    metadata = {**identity, "created_utc": datetime.now(timezone.utc).isoformat(), "split": split,
                 "data_kind": data_kind, "run_id": run.name, "design_frozen": frozen,
-                "checkpoint_inference": False,
-                "checkpoint_sha256": file_sha256(checkpoint_path) if checkpoint_path.is_file() else None,
+                "checkpoint_inference": predictions_path is None,
+                # Only the weights actually loaded above; a CSV is never attributed to whatever best.pt sits nearby.
+                "checkpoint_sha256": file_sha256(checkpoint_path) if predictions_path is None else None,
                 "image_coverage_checked": manifest is not None,
                 "split_list_canonical": (manifest_path is not None and
                                          Path(manifest_path).resolve() == canonical_manifest.resolve())}
