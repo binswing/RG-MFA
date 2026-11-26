@@ -2,6 +2,7 @@
 import pytest
 import torch
 
+from rgmfa.engine.trainer import HEAD_PREFIXES, param_groups
 from rgmfa.models import FUSIONS, build_model
 from rgmfa.models.fusion import cross_layer_agreement
 
@@ -28,13 +29,26 @@ def test_gates_on_simplex(fusion):
     assert torch.allclose(g.sum(1), torch.ones(2), atol=1e-5)
 
 
-@pytest.mark.parametrize("fusion", ["layer4", "uniform", "concat", "gate", "agreement_gate"])
-def test_gradients_reach_fusion_and_backbone(fusion):
+@pytest.mark.parametrize("fusion", FUSIONS)
+def test_gradients_reach_head_and_backbone(fusion):
     m = _model(fusion).train()
     m(torch.randn(2, 3, 224, 224))["logits"].sum().backward()
-    head = [p for n, p in m.named_parameters() if n.startswith(("fusion.", "classifier.")) and p.requires_grad]
-    assert head and all(p.grad is not None for p in head)
+    head = [(n, p) for n, p in m.named_parameters() if n.startswith(HEAD_PREFIXES) and p.requires_grad]
+    assert head and all(p.grad is not None for _, p in head)
+    if fusion != "layer4":                          # every multi-scale head has a trained projector
+        projector = [p for n, p in head if n.startswith("projector.")]
+        assert projector and all(p.grad.abs().sum() > 0 for p in projector)
     assert any(p.grad is not None and p.grad.abs().sum() > 0 for n, p in m.named_parameters() if n.startswith("backbone."))
+
+
+@pytest.mark.parametrize("fusion", FUSIONS)
+def test_every_parameter_lands_in_a_learning_rate_group(fusion):
+    m = _model(fusion)
+    groups = {g["name"]: g["params"] for g in param_groups(m, 1e-4, 5e-4)}
+    assert sum(p.numel() for ps in groups.values() for p in ps) == sum(p.numel() for p in m.parameters())
+    m.extra = torch.nn.Linear(2, 2)                 # a module outside the convention is refused
+    with pytest.raises(ValueError, match="outside"):
+        param_groups(m, 1e-4, 5e-4)
 
 
 def test_agreement_leave_one_out():
