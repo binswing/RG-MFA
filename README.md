@@ -92,8 +92,13 @@ Repeat the evaluation command for each available run before generating the repor
 Use `--data-root` if the images are stored elsewhere. Use `--batch-size` and
 `--workers` to fit the evaluation to the machine. Alternatively supply
 `--predictions FILE.csv` with columns `image_id,y_true,y_pred,condition,level_idx`.
+A CSV is only used when passed explicitly. Its report records no checkpoint hash, and
+the final test report accepts checkpoint-scored runs only.
 The evaluator compares every image and label with the split list and keeps one set
 of outputs per run and split. Figures and tables go to `results/report_val/`.
+Name run directories `<Model>_seed<N>`. Variants such as the λ grid are
+`<Model>_<variant>_seed<N>` (e.g. `B2_lam12_seed42`), and the report lists them
+separately (see the [experiment plan](docs/experiment_plan.md)).
 
 To verify the evaluation pipeline without training or downloading RESISC45:
 

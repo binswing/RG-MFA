@@ -13,19 +13,30 @@ PAIRS = (("B0", "B1", "augmentation"), ("B1", "B2", "consistency"),
          ("B2", "A0", "matched_projection"), ("A0", "A1", "multi_scale"),
          ("B2", "A1", "multi_scale_with_projection"), ("A1", "A1c", "concat_control"),
          ("A1", "A2", "learned_gate"), ("A2", "P", "agreement"), ("B2", "P", "full_method"))
+# Main-matrix runs: <Model>_seed<N>. Variants of a model (lambda grid, data fraction, ...): <Model>_<variant>_seed<N>,
+# e.g. B2_lam12_seed42 or P_frac25_seed42. Variants never enter the main tables, statistics or figures.
+RUN_NAME = re.compile(r"(?P<model>[A-Z][0-9a-z]*)(?:_(?P<variant>[a-z][a-z0-9.]*))?_seed(?P<seed>\d+)")
 
 
-def read_runs(root, split):
+def read_runs(root, split, variants=None):
+    """Main-matrix evaluations {(model, seed): report}. Variant runs are skipped; pass a list as `variants`
+    to collect them as {run_id, model_id, variant, seed, report}. Any other directory name is an error."""
     runs, signature = {}, None
     for path in sorted(Path(root).glob(f"*/eval_{split}.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
         meta = report["metadata"]
         if meta["data_kind"] == "synthetic_smoke":
             continue
-        match = re.fullmatch(r"([A-Z][0-9a-z]*)_seed(\d+)", path.parent.name)
-        if not match or match[1] not in MODELS:
-            raise ValueError(f"{path}: expected a model_seedNN run directory from the experiment index")
-        key = match[1], int(match[2])
+        match = RUN_NAME.fullmatch(path.parent.name)
+        if not match or match["model"] not in MODELS:
+            raise ValueError(f"{path}: expected <Model>_seed<N> (main matrix) or <Model>_<variant>_seed<N>, "
+                             f"Model one of {', '.join(MODELS)}")
+        if match["variant"]:
+            if variants is not None:
+                variants.append(dict(run_id=path.parent.name, model_id=match["model"], variant=match["variant"],
+                                     seed=int(match["seed"]), report=report))
+            continue
+        key = match["model"], int(match["seed"])
         if (key in runs or meta.get("run_id") != path.parent.name or
             meta.get("model_id") not in (None, key[0]) or meta.get("training_seed") not in (None, key[1])):
             raise ValueError(f"{path}: inconsistent model or seed identity")
@@ -34,6 +45,9 @@ def read_runs(root, split):
             raise ValueError(f"{path}: need a complete real run on the canonical split")
         if split == "test" and not (report["full_suite_complete"] and meta.get("design_frozen") and report["suite_fingerprint"]):
             raise ValueError(f"{path}: final test needs the frozen full suite")
+        if split == "test" and not (meta.get("checkpoint_inference") and meta.get("checkpoint_sha256")):
+            raise ValueError(f"{path}: final test results must come from the hashed checkpoint "
+                             "(scripts/evaluate.py --checkpoint), not from a predictions CSV")
         protocol = (tuple(meta[name]["sha256"] for name in ("classes", "suite", "split_list")),
                     tuple(report["class_names"]), meta.get("image_size", 224),
                     tuple((c["condition"], c["level_idx"], c["group"], c["n_samples"]) for c in report["conditions"]))

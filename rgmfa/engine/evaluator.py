@@ -315,8 +315,13 @@ def load_checkpoint(path, device):
 def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
              checkpoint="best.pt", predictions_path=None, classes_path=None, manifest_path=None,
              include_unseen=False, allow_partial=False, data_kind="real", decisions_path=None,
-             device=None, data_root=None, batch_size=None, workers=None, from_checkpoint=False) -> dict:
-    """Score a CSV if supplied or already exported, otherwise restore a checkpoint.
+             device=None, data_root=None, batch_size=None, workers=None) -> dict:
+    """Restore the run's checkpoint and score it, or score the predictions CSV passed as `predictions_path`.
+
+    A CSV is only used when it is passed explicitly: a file left in the run directory is never picked
+    up instead of the checkpoint. A CSV-scored report records checkpoint_inference=false and no
+    checkpoint hash, because the evaluator never saw the weights behind it; such runs cannot enter
+    the final test report (rgmfa.engine.reports.read_runs).
 
     Real data is always checked image by image against a split list (default
     data/splits/<split>.txt), so a run that skipped images cannot be scored as
@@ -334,13 +339,9 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     run = Path(run_dir)
     if (run / f"eval_{split}.json").exists():
         raise FileExistsError("Evaluation artifacts already exist; use a new run/output directory")
-    default_csv = run / f"predictions_{split}.csv"
-    if from_checkpoint and predictions_path:
-        raise ValueError("Choose one prediction source")
-    csv_source = predictions_path or (default_csv if default_csv.is_file() and not from_checkpoint else None)
     checkpoint_path = run / checkpoint
     identity = {}
-    if csv_source is None:
+    if predictions_path is None:
         import torch
         from torch.utils.data import DataLoader
         from rgmfa.data.dataset import condition_datasets, resolve_path
@@ -359,7 +360,7 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
                     "image_size": data.get("image_size", 224), "training_seed": cfg.get("seed")}
     suite_path = Path(suite_path or REPO / "configs/corruptions/eval_suite.yaml")
     classes_path = Path(classes_path or SPLITS_DIR / "classes.txt")
-    predictions_path = Path(csv_source) if csv_source else None
+    predictions_path = Path(predictions_path) if predictions_path else None
     suite = load_suite(suite_path)
     class_names = classes_path.read_text(encoding="utf-8-sig").splitlines()
     if len(class_names) != 45:
@@ -388,7 +389,8 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     metadata = {**identity, "created_utc": datetime.now(timezone.utc).isoformat(), "split": split,
                 "data_kind": data_kind, "run_id": run.name, "design_frozen": frozen,
                 "checkpoint_inference": predictions_path is None,
-                "checkpoint_sha256": file_sha256(checkpoint_path) if checkpoint_path.is_file() else None,
+                # Only the weights actually loaded above; a CSV is never attributed to whatever best.pt sits nearby.
+                "checkpoint_sha256": file_sha256(checkpoint_path) if predictions_path is None else None,
                 "image_coverage_checked": manifest is not None,
                 "split_list_canonical": (manifest_path is not None and
                                          Path(manifest_path).resolve() == canonical_manifest.resolve())}

@@ -71,6 +71,19 @@ available through `rgmfa.models.build_model` for each multiscale run.
 Start with B0, B1, B2 and P at seed 42, then include A1 and A2 for ablation. If resources allow,
 repeat B2, A2 and P with seeds 123 and 2026. Register missing/failed runs with a reason.
 
+Run directories are named after the config's `name`: `<Model>_seed<N>` for the main matrix
+(`X_seed42` for the AugMix baseline). Variants of a model are `<Model>_<variant>_seed<N>`, for
+example the λ grid `B2_lam1_seed42` and `B2_lam12_seed42` (λ = 4, the config default, is
+`B2_seed42` itself) or a data-fraction run `P_frac25_seed42`. The report generator lists
+variants in `tables/variant_runs.csv` and keeps them out of the main tables, statistics and
+figures. Any other directory name holding an evaluation is an error. If λ ≠ 4 is chosen,
+record it in `docs/decisions.md`, set it in the B2/A0–P configs, rename the λ = 4 folder to
+`B2_lam4_seed42` and train a new `B2_seed42`.
+
+Score checkpoints with `scripts/evaluate.py --checkpoint`. A predictions CSV is used only
+when passed with `--predictions`. Its report has no checkpoint hash, and the final test report
+refuses it.
+
 The [root README](../README.md) gives the commands. Checkpoint evaluation reconstructs
 the model offline, strictly restores weights and uses TV2's deterministic condition datasets.
 The CSV route accepts an existing export with one prediction per image and condition.
@@ -99,7 +112,9 @@ across images conditional on the observed seeds. Exact two-sided McNemar results
 exploratory per condition and seed; they are not multiplicity-adjusted.
 
 Figures show severity, corruption family, row-normalized confusion and available gate
-weights. A matched B2/P comparison also exports counts of four correctness outcomes,
+weights. Seen and held-out (unseen) families are kept apart in the severity curves, the
+confusion matrices (`confusion_seen`, `confusion_unseen`) and the per-class F1 changes.
+A matched B2/P comparison also exports counts of four correctness outcomes,
 per-class F1 changes and deterministic examples from the lowest shared seed. Supplying
 the original image root adds an illustrated grid. Inspect the paired images before
 attributing an error to texture, scale or blur. Supplying a timing CSV adds the clean

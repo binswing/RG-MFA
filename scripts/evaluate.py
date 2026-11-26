@@ -18,8 +18,9 @@ def main() -> None:
     p.add_argument("--run", required=True)
     p.add_argument("--split", choices=["val", "test"], default="val")
     source = p.add_mutually_exclusive_group()
-    source.add_argument("--checkpoint", help="Weights relative to the run or an absolute path")
-    source.add_argument("--predictions", help="Predictions CSV (otherwise try a run-local CSV, then best.pt)")
+    source.add_argument("--checkpoint", help="Weights relative to the run or an absolute path (default: best.pt)")
+    source.add_argument("--predictions", help="Score this predictions CSV instead of the checkpoint "
+                                              "(records no checkpoint hash; not accepted for the final test report)")
     p.add_argument("--data-root", help="Override the checkpoint's image directory")
     p.add_argument("--device", help="Inference device, e.g. cpu or cuda")
     p.add_argument("--batch-size", type=int)
@@ -34,7 +35,7 @@ def main() -> None:
     a = p.parse_args()
     try:
         result = evaluate(a.run, a.split, a.suite, checkpoint=a.checkpoint or "best.pt",
-                          from_checkpoint=a.checkpoint is not None, device=a.device, data_root=a.data_root,
+                          device=a.device, data_root=a.data_root,
                           batch_size=a.batch_size, workers=a.workers,
                           predictions_path=a.predictions, classes_path=a.classes, manifest_path=a.manifest,
                           include_unseen=a.include_unseen, allow_partial=a.allow_partial, data_kind=a.data_kind)

@@ -40,9 +40,11 @@ loss on held-out families would limit the evidence to the training families.
 \newcommand{\resultfigure}[2]{\IfFileExists{figures/#1.pdf}{
   \begin{figure}[tb]\centering\includegraphics[width=.92\linewidth,height=.65\textheight,keepaspectratio]{figures/#1.pdf}
   \caption{#2}\end{figure}}{}}
-\resultfigure{severity}{Accuracy by severity, averaged equally over evaluated corruption families and training seeds.}
+\resultfigure{severity}{Accuracy by severity, averaged equally over corruption families and training seeds.
+Solid lines: seen families; dashed lines: held-out families. The two groups are never averaged together.}
 \resultfigure{families}{Clean accuracy and mean accuracy by corruption family.}
-\resultfigure{confusion}{Row-normalized confusion across corrupted conditions and available seeds.}
+\resultfigure{confusion_seen}{Row-normalized confusion on the seen corruption families, over their levels and available seeds.}
+\resultfigure{confusion_unseen}{Row-normalized confusion on the held-out corruption families, over their levels and available seeds.}
 \resultfigure{gates}{Mean layer weights by corruption family, averaged over images, levels and seeds.}
 \resultfigure{latency}{Clean accuracy and batch-one model-only inference latency on the same checkpoint.}
 \resultfigure{errors}{Matched examples from the lowest shared seed. Within each outcome, the first available condition and lexicographically first image ID determine the example.}

@@ -58,6 +58,7 @@ def summaries(runs, split, tables, tex):
             meta = report["metadata"]
             identity = dict(model_id=model, seed=seed, split=split)
             provenance.append(dict(**identity, run_id=meta["run_id"], code_commit=meta.get("code_commit"),
+                                   checkpoint_inference=bool(meta.get("checkpoint_inference")),
                                    checkpoint_sha256=meta.get("checkpoint_sha256"),
                                    suite_sha256=meta["suite"]["sha256"], split_sha256=meta["split_list"]["sha256"],
                                    classes_sha256=meta["classes"]["sha256"], selection_score=report["summary"]["selection_score"]))
@@ -94,8 +95,22 @@ def summaries(runs, split, tables, tex):
                        [[r["model_id"], str(r["n_seeds"])] + [formatted[r["model_id"], m] for m in metrics] for r in main])
 
 
+def variant_rows(variants):
+    """One row per variant run (lambda grid, data fraction, ...): kept out of the main tables, listed here."""
+    rows = []
+    for v in sorted(variants, key=lambda v: (v["model_id"], v["variant"], v["seed"])):
+        summary, meta = v["report"]["summary"], v["report"]["metadata"]
+        rows.append(dict(run_id=v["run_id"], model_id=v["model_id"], variant=v["variant"], seed=v["seed"],
+                         suite_complete=v["report"]["suite_complete"],
+                         checkpoint_inference=bool(meta.get("checkpoint_inference")),
+                         **{f"{m}_pct": None if summary.get(m) is None else 100 * summary[m]
+                            for m in ("clean_accuracy", "seen_accuracy", "selection_score")}))
+    return rows
+
+
 def aggregate(root, split, out, efficiency=None):
-    runs = read_runs(root, split)
+    variants = []
+    runs = read_runs(root, split, variants)
     out = Path(out)
     if out.exists():
         raise FileExistsError(f"Choose a fresh report directory: {out}")
@@ -107,6 +122,8 @@ def aggregate(root, split, out, efficiency=None):
             "figures", "main.pdf", "main.aux", "main.log", "main.out", "main.bbl", "main.blg"))
         tex = paper / "tables"
         summaries(runs, split, tables, tex)
+        if variants:
+            write_csv(tables / "variant_runs.csv", variant_rows(variants))
         ablation, ablation_tex = [], []
         metrics = ("clean_accuracy", "seen_accuracy", "unseen_accuracy", "mean_corrupted_accuracy", "selection_score")
         analysis = [r"\paragraph{Evaluation coverage.} " + f"These tables summarize {len(runs)} completed {split} runs. "

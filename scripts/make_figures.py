@@ -39,35 +39,56 @@ def calibration_figure(path):
     plt.close(fig)
 
 
+GROUP_STYLE = {"seen": "-", "unseen": "--"}     # unseen = held out of training and selection
+
+
 def accuracy_figures(runs, out):
+    """Severity curves per model with seen (solid) and unseen (dashed) families as separate curves: the
+    unseen mean is the primary endpoint, so it is never averaged together with the seen families."""
+    from matplotlib.lines import Line2D
+
     fig, ax = plt.subplots(figsize=(7, 4))
     bars, bx = plt.subplots(figsize=(8, 4))
     models = [m for m in MODELS if any(k[0] == m for k in runs)]
+    plotted = set()
     for i, model in enumerate(models):
+        color = f"C{i}"
         reports = [r for (m, _), r in runs.items() if m == model]
         families = list(dict.fromkeys(c["condition"] for c in reports[0]["conditions"]))
         cells = [c for r in reports for c in r["conditions"]]
-        means = [100*np.mean([c["accuracy"] for c in cells if c["level_idx"] == s]) for s in range(3)]
-        ax.plot([1, 2, 3], means, marker="o", label=model)
+        label = model
+        for group, style in GROUP_STYLE.items():
+            group_cells = [c for c in cells if c["group"] == group]
+            if not group_cells:
+                continue
+            means = [100*np.mean([c["accuracy"] for c in group_cells if c["level_idx"] == s]) for s in range(3)]
+            ax.plot([1, 2, 3], means, marker="o", linestyle=style, color=color, label=label)
+            label, plotted = None, plotted | {group}            # one legend entry per model
         values = [100*np.mean([c["accuracy"] for c in cells if c["condition"] == f]) for f in families]
         width = .8 / len(models)
-        bx.bar(np.arange(len(families)) + (i - (len(models)-1)/2)*width, values, width, label=model)
-    ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean corrupted accuracy (%)")
+        bx.bar(np.arange(len(families)) + (i - (len(models)-1)/2)*width, values, width, color=color, label=model)
+    ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean accuracy over families (%)")
     bx.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families], ylabel="Accuracy (%)")
-    for axis in (ax, bx):
-        axis.legend(ncol=min(5, len(models)), fontsize=8)
+    handles, _ = ax.get_legend_handles_labels()
+    if len(plotted) > 1:
+        handles += [Line2D([], [], color="black", linestyle=GROUP_STYLE[g], label=f"{g} families") for g in GROUP_STYLE]
+    ax.legend(handles=handles, ncol=min(5, len(handles)), fontsize=8)
+    bx.legend(ncol=min(5, len(models)), fontsize=8)
     save(fig, out, "severity")
     save(bars, out, "families")
 
 
 def diagnostic_figures(runs, root, split, model, out):
     seeds = sorted(s for m,s in runs if m == model)
-    matrices, weights, distribution = [], [], []
+    matrices, weights, distribution = {group: [] for group in GROUP_STYLE}, [], []
     families = None
     for s in seeds:
         r = runs[model,s]
         cells = r["conditions"]
-        matrices.append(np.sum([c["confusion_matrix"] for c in cells if c["group"] != "clean"], axis=0))
+        for group, kept in matrices.items():               # seen and unseen confusion are never pooled
+            group_cells = [c["confusion_matrix"] for c in cells if c["group"] == group]
+            if group_cells:
+                kept.append(np.sum(group_cells, axis=0))
         data = predictions(root, split, (model, s), r)
         families = list(dict.fromkeys(data["conditions"]))
         for signal in ("gates", "agreement"):
@@ -84,17 +105,21 @@ def diagnostic_figures(runs, root, split, model, out):
             weights.append([data["gates"][data["conditions"] == f].mean(axis=(0,1)) for f in families])
     if distribution:
         write_csv(out / "gate_distribution.csv", distribution)
-    counts = np.sum(matrices, axis=0)
-    fractions = counts / np.maximum(1, counts.sum(axis=1, keepdims=True))
     names = r["class_names"]
-    fig, ax = plt.subplots(figsize=(10, 9))
-    mapped = ax.imshow(fractions, vmin=0, vmax=1, cmap="Blues")
-    ax.set(xticks=range(len(names)), yticks=range(len(names)), xticklabels=names, yticklabels=names,
-           xlabel="Predicted class", ylabel="True class", title=f"{model} | Corrupted images | {len(seeds)} seed(s)")
-    ax.tick_params(axis="both", labelsize=7)
-    plt.setp(ax.get_xticklabels(), rotation=90)
-    fig.colorbar(mapped, ax=ax, shrink=.7, label="Fraction within true class")
-    save(fig, out, "confusion")
+    for group, kept in matrices.items():
+        if not kept:
+            continue
+        counts = np.sum(kept, axis=0)
+        fractions = counts / np.maximum(1, counts.sum(axis=1, keepdims=True))
+        fig, ax = plt.subplots(figsize=(10, 9))
+        mapped = ax.imshow(fractions, vmin=0, vmax=1, cmap="Blues")
+        ax.set(xticks=range(len(names)), yticks=range(len(names)), xticklabels=names, yticklabels=names,
+               xlabel="Predicted class", ylabel="True class",
+               title=f"{model} | {group} corruption families | {len(seeds)} seed(s)")
+        ax.tick_params(axis="both", labelsize=7)
+        plt.setp(ax.get_xticklabels(), rotation=90)
+        fig.colorbar(mapped, ax=ax, shrink=.7, label="Fraction within true class")
+        save(fig, out, f"confusion_{group}")
     if weights:
         if len(weights) != len(seeds):
             raise ValueError("Missing gate outputs in some seeds")
@@ -118,11 +143,11 @@ def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path
         aligned(left, right)
         target = left["targets"]
         names = left["class_names"]
-        deltas = []
+        deltas = {group: [] for group in GROUP_STYLE}
         for j, (a,b) in enumerate(zip(runs[model,seed]["conditions"], runs[baseline,seed]["conditions"])):
             if a["group"] == "clean":
                 continue
-            deltas.append([x["f1"]-y["f1"] for x,y in zip(a["per_class"], b["per_class"])])
+            deltas[a["group"]].append([x["f1"]-y["f1"] for x,y in zip(a["per_class"], b["per_class"])])
             good, base = left["predictions"][j] == target, right["predictions"][j] == target
             for group, mask in [("recovered", good & ~base), ("regressed", ~good & base),
                                 ("both_wrong", ~good & ~base), ("both_correct", good & base)]:
@@ -135,13 +160,15 @@ def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path
                                          outcome=group, image_id=left["image_ids"][i], target=names[target[i]],
                                          baseline_prediction=names[right["predictions"][j,i]],
                                          proposed_prediction=names[left["predictions"][j,i]]))
-        per_seed_f1.append(np.mean(deltas, axis=0))
+        per_seed_f1.append({group: np.mean(d, axis=0) for group, d in deltas.items() if d})
     write_csv(out / "error_counts.csv", counts)
     fields = ["seed", "condition", "level_idx", "outcome", "image_id", "target", "baseline_prediction", "proposed_prediction"]
     write_csv(out / "error_examples.csv", examples, fields)
-    delta = 100*np.mean(per_seed_f1, axis=0)
-    write_csv(out / "per_class_change.csv", [dict(class_name=names[i], delta_corrupted_f1_pp=delta[i],
-                                                  n_paired_seeds=len(shared)) for i in np.argsort(-delta)])
+    groups = [g for g in GROUP_STYLE if g in per_seed_f1[0]]
+    delta = {g: 100*np.mean([seed_delta[g] for seed_delta in per_seed_f1], axis=0) for g in groups}
+    order = np.argsort(-delta[groups[-1]])                 # by the unseen change when it is available
+    write_csv(out / "per_class_change.csv", [dict(class_name=names[i], **{f"delta_{g}_f1_pp": delta[g][i] for g in groups},
+                                                  n_paired_seeds=len(shared)) for i in order])
     if data_root and examples:
         from PIL import Image
         from rgmfa.data.corruptions import EvalSuite
