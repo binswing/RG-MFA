@@ -47,19 +47,21 @@ RESISC45 (audited by TV2, `results/tables/dataset_audit.md`): 31,500 RGB images,
 
 TV2 must confirm access/license, duplicate/near-duplicate policy, label mapping, split SHA256 and preprocessing. If duplicates are excluded according to a rule fixed before testing, the actual evaluation manifest changes and the removed count must be reported. For real data the evaluator checks exact IDs/labels against the split list (default `data/splits/<split>.txt`, required for val and test alike); it does not assume a hardcoded count after exclusions.
 
-The YAML currently contains:
+The YAML currently contains suite **v2** (2026-11-27). The seen levels were recalibrated so that each costs B0 about 5 / 20 / 40 pp of val accuracy. The unseen levels
+match the seen families' mean SSIM at each level, with no model involved.
+The full parameter table, with implementation, library versions and calibration evidence, is generated in `results/tables/corruption_parameters.md`:
 
 | Family | Group | L1 | L2 | L3 |
 |---|---|---|---|---|
-| gaussian_noise | seen | sigma .03 | .07 | .12 |
-| gaussian_blur | seen | sigma .8 | 1.6 | 2.4 |
-| jpeg | seen | quality 80 | 50 | 20 |
-| motion_blur | unseen | kernel 5 | 9 | 15 |
-| haze | unseen | opacity .10 | .25 | .40 |
+| gaussian_noise | seen | sigma .02 | .035 | .05 |
+| gaussian_blur | seen | sigma .9 | 1.5 | 2.3 |
+| jpeg | seen | quality 25 | 14 | 9 |
+| motion_blur | unseen | kernel 5 | 8 | 11 |
+| haze | unseen | opacity .26 | .41 | .55 |
 
 Software indices are 0,1,2; clean=-1. Corruption applies after resize to 224 and before ImageNet normalization. Evaluation seed 2026 is separate from training seeds; identical image ID/family/level must produce the same corrupted input across all models and training seeds. Keep JPEG encoder, blur kernel/padding, motion angle, haze color/formula and package versions in the corruption specification. Training uses the seen-only continuous ranges in `train_seen.yaml`.
 
-Clean + nine seen validation conditions require 62,960 forward evaluations (6,296 × 10) on the full validation split; clean + all fifteen corrupted conditions require 100,768 (6,298 × 16) on the test split per training seed. The suggested extra unseen family in the YAML is only a comment. Adding it requires review/versioning and updates condition counts/mean weights; it is not silently part of this suite.
+Clean + nine seen validation conditions require 62,960 forward evaluations (6,296 × 10) on the full validation split; clean + all fifteen corrupted conditions require 100,768 (6,298 × 16) on the test split per training seed. No third unseen family is added (TV2 decision, 2026-11-27): the unseen set stays motion blur + uniform haze, as in the plan.
 
 ## Checkpoint handoff and evaluation
 

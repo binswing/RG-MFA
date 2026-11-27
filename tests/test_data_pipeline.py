@@ -173,6 +173,25 @@ def test_random_seen_corruption_samples_every_family_in_range():
     assert all(isinstance(lv, int) for f, lv in draws if f == "jpeg")
 
 
+def test_train_ranges_cover_the_seen_eval_levels():
+    """train_seen.yaml moves with the suite: every seen eval level lies inside its family's training range,
+    and both configs list the same seen families (protocol section 2)."""
+    suite, rc = C.EvalSuite(SUITE), C.RandomSeenCorruption(TRAIN_SEEN)
+    ranges = {name: (lo, hi) for name, _, lo, hi in rc.families}
+    assert set(ranges) == {c.family for c in suite.conditions()} == set(C.SEEN)
+    for cond in suite.conditions():
+        lo, hi = ranges[cond.family]
+        assert lo <= cond.level <= hi, f"{cond.family} L{cond.level_idx + 1}={cond.level} outside [{lo}, {hi}]"
+
+
+def test_suite_levels_increase_in_severity():
+    """levels are listed mildest first (L1 < L2 < L3); JPEG quality falls as severity rises."""
+    for name, spec in C.EvalSuite(SUITE).families.items():
+        lv = [float(x) for x in spec["levels"]]
+        assert (lv == sorted(lv, reverse=True)) if name == "jpeg" else (lv == sorted(lv)), name
+        assert len(set(lv)) == 3, name
+
+
 def test_motion_kernel_normalised_and_oriented():
     k0, k90 = C.motion_kernel(9, 0.0), C.motion_kernel(9, 90.0)
     assert k0.shape == (9, 9) and np.isclose(k0.sum(), 1) and np.isclose(k90.sum(), 1)
