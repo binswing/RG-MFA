@@ -11,8 +11,8 @@
 | Generator: 3 seen + 2 unseen families | Done (phase 1), unchanged. 49 TV2 tests pass | `rgmfa/data/corruptions.py`, `rgmfa/data/transforms.py` |
 | 3 severities per family | **Suite v2**: seen levels recalibrated on B0; unseen levels re-chosen by SSIM matching | `configs/corruptions/eval_suite.yaml` |
 | Training ranges | Moved with the levels | `configs/corruptions/train_seen.yaml` |
-| Deterministic seed | Same machine: yes. Cross-machine: v1 yes (27/11); v2 still to be compared with TV3's laptop | `scripts/preview_corruptions.py`, `scripts/verify_data.py` |
-| Parameter table | Generated from the yaml, so it cannot drift | `results/tables/corruption_parameters.{md,csv,tex}` |
+| Deterministic seed | Same machine: yes. Cross-machine: v1 and v2 match TV3's laptop (27/11, 28/11); Kaggle still to check | `scripts/preview_corruptions.py`, `scripts/verify_data.py` |
+| Parameter table | Generated from the yaml; `corruption_table.py --check` in CI fails if it is stale | `results/tables/corruption_parameters.{md,csv,tex}` |
 | Calibration evidence | B0 sweep, B0 at the v2 levels, unseen candidates, PSNR/SSIM, preview grid | `results/tables/severity_calibration_b0.csv`, `severity_suite_b0.csv`, `unseen_calibration.csv`, `corruption_calibration.csv`, `results/figures/corruption_preview.png` |
 
 New scripts:
@@ -85,8 +85,8 @@ for both families keeps the rule simple.
 - `preview_corruptions.py`: the same key gives identical output for all 15 conditions, and another seed gives different noise.
 - **Suite v2 fingerprint on this laptop:** `43fa43b7767436f15de96bd8454934173a42c57ca9e1068370ff588bacdcd332`
   (16 val probe images; Pillow 13.0.0, OpenCV 5.0.0.93, NumPy 2.5.4, libjpeg-turbo 3.2.0).
-  The v1 fingerprint `415b41fe…5d62` matched TV3's laptop on 27/11, and the corruption code is unchanged, so v2 should match too.
-  Confirm it with `python scripts/verify_data.py` on TV3's machine and on Kaggle. It is written into the yaml at the design freeze.
+  The v1 fingerprint `415b41fe…5d62` matched TV3's laptop on 27/11, and the v2 fingerprint matched it on 28/11 (review below).
+  Kaggle is still to be checked with `python scripts/verify_data.py`. The fingerprint is written into the yaml at the design freeze.
 
 ## Findings and actions for the team
 
@@ -95,7 +95,10 @@ for both families keeps the rule simple.
 2. **TV3: B0.** I did not touch `runs/B0_seed42/`, because the evaluator refuses to overwrite `eval_val.json`.
    The v2 scores of B0's `best.pt` (epoch 24) come from `scripts/calibrate_severity.py --suite-levels`.
    I also checked them with `scripts/evaluate.py` in a scratch copy of the run. To update the run folder:
-   - move `eval_val*.csv/json` to a `suite_v1/` subfolder;
+   - move all four v1 artifacts to a `suite_v1/` subfolder: `eval_val.json`, `eval_val_conditions.csv`,
+     `eval_val_per_class.csv` and `predictions_val.npz`. The evaluator refuses to overwrite any of them, and it checks
+     the `.npz` only when it writes, after the full inference. The reports read only `runs/*/eval_val.json`, so the
+     subfolder is ignored;
    - run `python scripts/evaluate.py --run runs/B0_seed42 --split val`.
 
    Re-selecting the epoch under v2 would need a retrain, since only epochs 24 (`best.pt`) and the last (`last.pt`) are kept.
@@ -107,3 +110,28 @@ for both families keeps the rule simple.
 4. **Everyone:** after pulling, run `python scripts/verify_data.py` and compare the printed v2 fingerprint with the one above.
 5. **Still open, unchanged since phase 1:** team confirmation of the duplicate rule (protocol §1) and of the §2 calibration rule.
    The 5 / 20 / 40 pp targets are also a TV2 choice that the team should confirm before the freeze.
+
+## Review (28 November 2026, TV3)
+
+Plan check: the phase 2 tasks and deliverables are complete (generator, 3 severities, seed check, `corruptions.py`,
+`transforms.py`, parameter table). The 15/11 date slipped to 27/11 because the seen calibration needed B0, which finished on 26/11.
+
+Reproduced on TV3's laptop (RTX 2050):
+- `verify_data.py`: the v2 fingerprint is `43fa43b7…cdcd332`, the same as above.
+- `calibrate_severity.py --suite-levels` on B0: 8 of 9 seen conditions are identical, and blur L3 differs by 1 image
+  (57.18 % against 57.16 %).
+- `evaluate.py` on a scratch copy of B0 under v2: seen 74.76 %, selection 0.8546, within 2 images per condition of the sweep.
+- The sweep interpolation gives every chosen level after rounding, the evidence CSVs agree with each other and with the
+  yaml, and the full test suite passes.
+- Protocol: no model is scored on an unseen family; `calibrate_severity.py` refuses unseen families and corruption-trained models.
+
+Accepted (decision log, 2026-11-28):
+- the training ranges, so noise trains up to σ 0.05 instead of 0.12;
+- the unseen set of motion blur + uniform haze, with no third family.
+
+Changed in review:
+- the B0 re-evaluation steps above now move `predictions_val.npz` too;
+- the generated caption and `.md` say how the levels were calibrated: B0 drop 5 / 20 / 40 pp, not ImageNet-C severities,
+  so B0's seen val accuracy is a target, not a result;
+- `corruption_table.py --check` plus a test: CI fails when the committed table or calibration evidence no longer matches
+  the yaml, and when the yaml's unseen levels are not the ones `calibrate_unseen.py` selected.

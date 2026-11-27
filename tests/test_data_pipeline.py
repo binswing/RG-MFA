@@ -1,6 +1,9 @@
 """Data pipeline (TV2): dataset contract, transforms, eval suite, train corruption, duplicate search.
 Uses a tiny synthetic RESISC45-like folder in tmp_path, so it runs in CI without the real dataset."""
 import pickle
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -190,6 +193,28 @@ def test_suite_levels_increase_in_severity():
         lv = [float(x) for x in spec["levels"]]
         assert (lv == sorted(lv, reverse=True)) if name == "jpeg" else (lv == sorted(lv)), name
         assert len(set(lv)) == 3, name
+
+
+def test_committed_corruption_tables_match_the_configs(tmp_path):
+    """Editing a corruption yaml without rerunning the calibration and table scripts fails CI. Reads only the
+    committed results/tables/ files, so no data is needed."""
+    check = [sys.executable, str(REPO / "scripts/corruption_table.py"), "--check"]
+    run = subprocess.run(check, cwd=REPO, capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout + run.stderr
+    # The check does catch a stale table.
+    for suffix in (".csv", ".md", ".tex"):
+        shutil.copy(REPO / f"results/tables/corruption_parameters{suffix}", tmp_path)
+    tex = tmp_path / "corruption_parameters.tex"
+    tex.write_text(tex.read_text(encoding="utf-8") + "% stale\n", encoding="utf-8")
+    run = subprocess.run(check + ["--out", str(tmp_path / "corruption_parameters")], cwd=REPO,
+                         capture_output=True, text=True)
+    assert run.returncode != 0 and ".tex" in run.stdout + run.stderr
+    # The unseen levels in the yaml are the ones calibrate_unseen.py selected.
+    unseen = pd.read_csv(REPO / "results/tables/unseen_calibration.csv")
+    for name, spec in C.EvalSuite(SUITE).families.items():
+        if spec["group"] == "unseen":
+            chosen = unseen[(unseen["family"] == name) & unseen["selected"].notna()].sort_values("selected")
+            assert chosen["level"].tolist() == [float(v) for v in spec["levels"]], name
 
 
 def test_motion_kernel_normalised_and_oriented():

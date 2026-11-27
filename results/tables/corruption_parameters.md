@@ -24,7 +24,7 @@ Calibration evidence (`results/tables/corruption_calibration.csv`, val images; B
 B0 clean val accuracy: 96.16 %.
 
 How the levels were chosen (docs/protocol.md section 2):
-- Seen: B0 loses about 5 / 20 / 40 pp of val accuracy at L1 / L2 / L3 (`scripts/calibrate_severity.py`).
+- Seen: B0 loses about 5 / 20 / 40 pp of val accuracy at L1 / L2 / L3 (`scripts/calibrate_severity.py`). These are not ImageNet-C severities, and B0's seen val accuracy is a calibration target, not an independent result: state both in the paper.
 - Unseen: no model. At each level the mean SSIM matches the mean SSIM of the seen families (`scripts/calibrate_unseen.py`, `results/tables/unseen_calibration.csv`). PSNR is not matched: a uniform haze veil has a low PSNR although little structure is lost.
 
 Library versions (the corrupted bytes depend on them; `scripts/verify_data.py` checks the fingerprint):
