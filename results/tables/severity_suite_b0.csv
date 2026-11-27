@@ -1,0 +1,11 @@
+family,param,level,n_images,accuracy_pct,macro_f1_pct,drop_pp
+clean,,,6296,96.1563,96.0682,0.0000
+gaussian_noise,sigma,0.0200,6296,91.9473,91.9279,4.2090
+gaussian_noise,sigma,0.0350,6296,74.4282,74.4171,21.7281
+gaussian_noise,sigma,0.0500,6296,55.5114,54.7664,40.6449
+gaussian_blur,sigma,0.9000,6296,91.6614,91.6134,4.4949
+gaussian_blur,sigma,1.5000,6296,77.3983,77.5490,18.7579
+gaussian_blur,sigma,2.3000,6296,57.1633,57.4826,38.9930
+jpeg,quality,25.0000,6296,90.8990,90.7761,5.2573
+jpeg,quality,14.0000,6296,76.2071,75.7614,19.9492
+jpeg,quality,9.0000,6296,57.5921,56.1189,38.5642

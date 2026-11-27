@@ -31,7 +31,8 @@ RG-MFA/
 │   ├── engine/    trainer.py, evaluator.py                                       TV3 / TV4
 │   └── utils/     config.py, seed.py, runlog.py
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
-│   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  train  evaluate  run_matrix
+│   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
+│   calibrate_unseen  corruption_table  train  evaluate  run_matrix
 │   benchmark_efficiency  aggregate_results  stats  make_figures
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -71,7 +72,10 @@ python scripts/verify_data.py        # images + data/splits match the committed 
 ```
 
 `data/splits/` (split lists, duplicate exclusions, manifest) is committed: never regenerate or edit it locally.
-TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corruptions.py`.
+TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corruptions.py`. The corruption levels come from
+`calibrate_severity.py` (seen levels, from B0's val accuracy) and `calibrate_unseen.py` (unseen levels, matched to the
+seen families' mean SSIM, no model). `preview_corruptions.py` reports PSNR/SSIM for the suite and draws the preview grid. `corruption_table.py`
+generates the parameter table `results/tables/corruption_parameters.md` from the yaml.
 
 ## Train
 

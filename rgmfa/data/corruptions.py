@@ -4,8 +4,10 @@ Contract
 - apply(img, family, level, image_id, seed) takes and returns uint8 HxWx3 (224x224); labels never change.
 - Randomness only through rng_for(...): the same (image_id, family, level, seed) gives the same image on
   every machine. Never use Python's hash() (salted per process) or the global numpy/torch RNG. CPU only.
-- RESISC45 files are already JPEGs: check that JPEG level 1 (q=80) really degrades them.
-  scripts/preview_corruptions.py reports PSNR/SSIM per family x level so levels are comparable.
+- Levels live in configs/corruptions/eval_suite.yaml. Seen levels are calibrated on B0's val accuracy
+  (scripts/calibrate_severity.py), unseen levels without a model, by matching the seen families' mean SSIM
+  (scripts/calibrate_unseen.py); see docs/protocol.md section 2. RESISC45 files are already q~75 JPEGs,
+  so JPEG qualities near 75 barely change them.
 - The bytes also depend on library versions (Pillow decode/resize/JPEG, OpenCV blur, numpy noise), so
   requirements.txt pins Pillow and OpenCV, and EvalSuite.verify() compares this machine's output with the
   yaml fingerprint: condition_datasets() and scripts/verify_data.py refuse a machine that differs.
@@ -16,9 +18,9 @@ Implementation details (state them in the paper):
 - jpeg:           Pillow encode/decode, 4:2:0 chroma subsampling, optimize=False (libjpeg-turbo version in the run meta).
 - motion_blur:    centred linear PSF of length `kernel` px, angle ~ U[0,180) from the per-image rng,
                   anti-aliased line kernel built in numpy, OpenCV filter2D in float32, BORDER_REFLECT_101.
-- haze (v1):      uniform veil I = (1 - opacity) * J + opacity * A, A = airlight (0.8 grey).
-                  A uniform veil is mainly contrast loss. A spatially varying (plasma-fractal) opacity map is an
-                  open phase-2 option and must be decided before the design freeze.
+- haze:           uniform veil I = (1 - opacity) * J + opacity * A, A = airlight (0.8 grey).
+                  A uniform veil is mainly contrast loss (state it as a limitation). Kept for suite v2
+                  (decision 2026-11-27): no spatially varying haze and no third unseen family.
 Train time (RandomSeenCorruption) is random on purpose: it draws from the torch RNG, which the DataLoader
 seeds per worker and per epoch, so runs are reproducible given the training seed.
 """
