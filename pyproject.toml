@@ -20,3 +20,4 @@ include = ["rgmfa*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # repo root, so tests can import scripts/ with plain `pytest` (as CI runs it)
