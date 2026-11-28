@@ -35,19 +35,24 @@ def evaluated_run(tmp_path):
 
 
 def test_cli_exports_existing_real_b0_without_weights_or_predictions(tmp_path):
+    """The committed B0 report is re-scored whenever the suite version changes (docs/tv2-phase2.md), so the
+    expected values come from the report itself, not from one suite version."""
     out = tmp_path / "b0"
     source = ROOT / "runs/B0_seed42/eval_val.json"
     before = source.read_bytes()
+    report = json.loads(before)
     result = subprocess.run([sys.executable, "scripts/plots.py", "--run", "runs/B0_seed42",
                              "--out", str(out)], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     with (out / "tables/conditions.csv").open(newline="", encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream))
-    assert len(rows) == 10
-    assert float(rows[0]["accuracy_pct"]) == pytest.approx(96.15628970775095)
-    assert float(rows[0]["macro_f1_pct"]) == pytest.approx(96.06816484574696)
+        rows = {(r["condition"], int(r["level_idx"])): r for r in csv.DictReader(stream)}
+    assert len(rows) == len(report["conditions"]) == 10
+    for cell in report["conditions"]:
+        row = rows[cell["condition"], cell["level_idx"]]
+        assert float(row["accuracy_pct"]) == pytest.approx(100 * cell["accuracy"])
+        assert float(row["macro_f1_pct"]) == pytest.approx(100 * cell["macro_f1"])
     provenance = json.loads((out / "provenance.json").read_text())
-    assert provenance["suite_version"] == 1
+    assert provenance["suite_version"] == report["suite_version"]
     assert provenance["source_report_sha256"] == E.file_sha256(source)
     assert provenance["metadata"]["checkpoint_inference"]
     assert source.read_bytes() == before

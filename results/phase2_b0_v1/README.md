@@ -18,10 +18,16 @@ v1, not the current v2 suite and not a held-out test result.
 
 The seen heatmap pools nine conditions over the same images. The confusion
 CSVs retain integer counts; percentage columns use the `_pct` suffix.
-Reproduce into a fresh output path:
+This bundle is a historical phase-2 example and does not feed the paper. Paper
+tables and figures come from `scripts/aggregate_results.py` and `scripts/make_figures.py`.
+
+Reproduce into a fresh output path. The source is the v1 report, which is in
+`runs/B0_seed42/` until B0 is re-scored under suite v2 and then in
+`runs/B0_seed42/suite_v1/`. Check `source_report_sha256` in `provenance.json`:
 
 ```sh
 python scripts/plots.py --run runs/B0_seed42 --out results/phase2_b0_v1_reproduced
+python scripts/plots.py --run runs/B0_seed42/suite_v1 --out results/phase2_b0_v1_reproduced   # after the v2 re-score
 ```
 
 See `docs/tv4-phase2.md` for checkpoint scoring and acceptance details.

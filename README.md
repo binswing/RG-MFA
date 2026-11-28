@@ -103,7 +103,7 @@ scoring, confusion matrices, Accuracy by severity and automatic CSV tables.
 The phase-2 acceptance baseline B0 already has 25 epochs and a validation
 report under suite v1. Full B1/B2 training is a later experiment step.
 
-Render the saved B0 results without training or downloading weights:
+Render one run's saved validation report without training or downloading weights:
 
 ```sh
 python scripts/plots.py --run runs/B0_seed42 --out results/phase2_b0_v1_reproduced
@@ -113,6 +113,8 @@ The committed example is [results/phase2_b0_v1](results/phase2_b0_v1/README.md).
 The exporter needs only `eval_val.json`, preserves its suite/checkpoint
 provenance and writes PNG/PDF confusion and severity figures plus CSV tables.
 Use a fresh output directory; see [verification](docs/tv4_verification.md).
+`plots.py` is for inspecting a single run. The paper's tables and figures come only from
+`aggregate_results.py` and `make_figures.py` (below), which combine all runs and check that they share one suite.
 
 ## Evaluate checkpoints
 

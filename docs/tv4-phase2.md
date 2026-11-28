@@ -51,6 +51,11 @@ Run from the repository root in the installed project environment:
 python scripts/plots.py --run runs/B0_seed42 --out results/phase2_b0_v1_reproduced
 ```
 
+This renders whatever `runs/B0_seed42/eval_val.json` holds at the time. The
+committed example was rendered from the suite-v1 report. Once TV3 re-scores B0
+under v2 (next section), the v1 report lives in `runs/B0_seed42/suite_v1/`, and
+the v1 example is reproduced with `--run runs/B0_seed42/suite_v1`.
+
 On the current Windows checkout, replace `python` with
 `.\.venv\Scripts\python.exe`. Choose a fresh `--out` directory for each export;
 existing output is preserved. The generated bundle contains:
@@ -75,19 +80,48 @@ The pooled seen matrix sums nine evaluations of the same validation images;
 it does not represent nine independent image datasets. Severity means give
 equal weight to the three seen families.
 
-## Score a newly shared checkpoint
+## Which outputs feed the paper
+
+`plots.py` renders one run's validation report for inspection; it is the
+phase-2 deliverable named in the plan. The paper's tables and figures come only
+from `scripts/aggregate_results.py` and `scripts/make_figures.py`. These read
+all runs together, refuse runs scored under different protocols and average
+over seeds. Both pipelines write files named `severity` and `confusion_seen`:
+cite the aggregate outputs in the paper, never a single-run `plots.py` bundle.
+
+## Score a checkpoint
 
 TV3 supplies `best.pt` with its resolved `config` and `state_dict`. Keep the
 committed data splits, install the pinned dependencies and run
-`python scripts/verify_data.py` on the evaluation machine. Place the checkpoint
-in a fresh run directory, for example `runs/B0_phase2_seed42/`, then run:
+`python scripts/verify_data.py` on the evaluation machine.
+
+Score every run in the directory training wrote: `runs/<Model>_seed<N>/` for
+the main matrix and `runs/<Model>_<variant>_seed<N>/` for variants such as the
+lambda grid. Do not copy a checkpoint into a new name. A directory such as
+`runs/B0_phase2_seed42/` is reported as variant `phase2` of B0 and never enters
+the main tables. `scripts/run_matrix.py` already evaluates each trained run in place:
 
 ```sh
-python scripts/evaluate.py --run runs/B0_phase2_seed42 --checkpoint best.pt --split val --workers 0 --batch-size 16
-python scripts/plots.py --run runs/B0_phase2_seed42 --out results/phase2_b0_validation
+python scripts/evaluate.py --run runs/B1_seed42 --checkpoint best.pt --split val
+python scripts/plots.py --run runs/B1_seed42 --out results/phase2_B1_seed42
 ```
 
-Use `--data-root` on evaluation if images are stored elsewhere. The evaluator
+**Re-scoring an existing run under a new suite version** (B0 under suite v2;
+`docs/tv2-phase2.md` and the 2026-11-28 decision) also happens in place:
+
+1. Move the four suite-v1 artifacts `eval_val.json`, `eval_val_conditions.csv`,
+   `eval_val_per_class.csv` and `predictions_val.npz` into
+   `runs/B0_seed42/suite_v1/`. The evaluator refuses to overwrite any of them.
+   The reports read only `runs/*/eval_val.json`, so the subfolder keeps the
+   history without entering any table.
+2. Run `python scripts/evaluate.py --run runs/B0_seed42 --checkpoint best.pt --split val`.
+
+Every run in one report must be scored under the same suite. The report refuses
+main-matrix and variant runs whose suite, split, classes or conditions differ
+from the main runs.
+
+Use `--data-root` on evaluation if images are stored elsewhere, and
+`--batch-size`/`--workers` to fit the machine. The evaluator
 resolves the checkpoint's suite path against the current checkout unless
 `--suite` is supplied. In this checkout the default path now contains v2,
 even for the old B0 checkpoint. Use an archived suite explicitly if reproducing

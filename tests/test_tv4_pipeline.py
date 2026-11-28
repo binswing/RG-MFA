@@ -134,6 +134,21 @@ def test_variant_runs_are_listed_separately_and_bad_names_fail(tmp_path):
         aggregate_results.aggregate(tmp_path, "val", tmp_path / "out2")
 
 
+def test_variant_scored_under_another_suite_is_refused(tmp_path):
+    """A lambda-grid run evaluated under an older corruption suite must not appear next to current runs."""
+    make_reports(tmp_path)
+    write_run(tmp_path, "B2_lam12_seed42", [0, 1])
+    path = tmp_path / "B2_lam12_seed42/eval_val.json"
+    payload = json.loads(path.read_text())
+    payload["metadata"]["suite"]["sha256"] = "older-suite"
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="variant run differs"):
+        aggregate_results.aggregate(tmp_path, "val", tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    # Readers of the main matrix only (statistics, figures) are unaffected.
+    assert stats.compare(tmp_path, "val", "P", "B2", 201, 12)["seeds"] == [42, 123]
+
+
 def test_experiment_index_matches_config_names():
     """Run IDs, model IDs and config names agree, so every planned run is accepted by the report."""
     import yaml

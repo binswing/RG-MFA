@@ -2,6 +2,10 @@
 
 Uses the saved eval_val.json counts; no training, checkpoint or paired NPZ is
 needed. The source suite version and checkpoint provenance remain unchanged.
+
+Single-run inspection only. The paper's tables and figures come from
+scripts/aggregate_results.py and scripts/make_figures.py, which combine all runs,
+check that they share one protocol and average over seeds.
 """
 import argparse
 import csv

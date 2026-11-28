@@ -18,10 +18,20 @@ PAIRS = (("B0", "B1", "augmentation"), ("B1", "B2", "consistency"),
 RUN_NAME = re.compile(r"(?P<model>[A-Z][0-9a-z]*)(?:_(?P<variant>[a-z][a-z0-9.]*))?_seed(?P<seed>\d+)")
 
 
+def _protocol(report):
+    """What two evaluations must share to be compared: class order, corruption suite, split list, image size and
+    the evaluated conditions with their sample counts."""
+    meta = report["metadata"]
+    return (tuple(meta[name]["sha256"] for name in ("classes", "suite", "split_list")),
+            tuple(report["class_names"]), meta.get("image_size", 224),
+            tuple((c["condition"], c["level_idx"], c["group"], c["n_samples"]) for c in report["conditions"]))
+
+
 def read_runs(root, split, variants=None):
     """Main-matrix evaluations {(model, seed): report}. Variant runs are skipped; pass a list as `variants`
-    to collect them as {run_id, model_id, variant, seed, report}. Any other directory name is an error."""
-    runs, signature = {}, None
+    to collect them as {run_id, model_id, variant, seed, report}. Collected variants must share the main runs'
+    protocol (same suite, split, classes and conditions). Any other directory name is an error."""
+    runs, signature, variant_protocols = {}, None, []
     for path in sorted(Path(root).glob(f"*/eval_{split}.json")):
         report = json.loads(path.read_text(encoding="utf-8"))
         meta = report["metadata"]
@@ -33,6 +43,7 @@ def read_runs(root, split, variants=None):
                              f"Model one of {', '.join(MODELS)}")
         if match["variant"]:
             if variants is not None:
+                variant_protocols.append((path, _protocol(report)))
                 variants.append(dict(run_id=path.parent.name, model_id=match["model"], variant=match["variant"],
                                      seed=int(match["seed"]), report=report))
             continue
@@ -48,15 +59,17 @@ def read_runs(root, split, variants=None):
         if split == "test" and not (meta.get("checkpoint_inference") and meta.get("checkpoint_sha256")):
             raise ValueError(f"{path}: final test results must come from the hashed checkpoint "
                              "(scripts/evaluate.py --checkpoint), not from a predictions CSV")
-        protocol = (tuple(meta[name]["sha256"] for name in ("classes", "suite", "split_list")),
-                    tuple(report["class_names"]), meta.get("image_size", 224),
-                    tuple((c["condition"], c["level_idx"], c["group"], c["n_samples"]) for c in report["conditions"]))
+        protocol = _protocol(report)
         if signature is not None and protocol != signature:
             raise ValueError(f"{path}: class order, split, size or corruption suite differs")
         signature = protocol
         runs[key] = report
     if not runs:
         raise ValueError(f"No eligible real {split} evaluations in {root}")
+    for path, protocol in variant_protocols:
+        if protocol != signature:
+            raise ValueError(f"{path}: variant run differs from the main runs in class order, split, size or "
+                             "corruption suite; re-evaluate it under the current suite")
     return runs
 
 
