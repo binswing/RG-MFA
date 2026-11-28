@@ -8,6 +8,7 @@ data/raw/
 # runs/<run_id>/ keeps small config/log/metrics files; weights and big prediction dumps stay local
 runs/**/*.npz
 runs/**/tb/
+phase2_cpu_runs/
 
 # --- python ---
 __pycache__/

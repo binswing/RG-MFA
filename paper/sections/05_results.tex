@@ -6,7 +6,7 @@ The dataset audit found six cross-split duplicates, including two rotated
 copies. Removing the later-split copy keeps each of those scenes on one
 side of the evaluation boundary. Corruption levels also differ in their
 effect on image structure. In the 450-image calibration sample, mean SSIM at
-the highest severity was 0.324 for Gaussian noise and 0.859 for JPEG.
+the highest severity in suite v2 was 0.628 for Gaussian noise and 0.755 for JPEG.
 Consequently, a single severity average can hide a weakness specific to one
 family. We report both the family breakdown and the equally weighted mean.
 Figure~\ref{fig:calibration} shows how image structure changes across the suite.
@@ -14,7 +14,7 @@ Figure~\ref{fig:calibration} shows how image structure changes across the suite.
 \begin{figure}[tb]
 \centering
 \includegraphics[width=.88\linewidth]{calibration.pdf}
-\caption{Mean structural similarity to the clean image on the 450-image calibration sample.
+\caption{Mean structural similarity to the clean image on the 450-image calibration sample for suite v2.
 Dashed lines denote families held out of training and model selection.}
 \label{fig:calibration}
 \end{figure}
@@ -27,7 +27,8 @@ Dashed lines denote families held out of training and model selection.}
   \input{tables/efficiency}
 }{
   \paragraph{Status of model comparisons.}
-  No trained-model predictions are available in this draft.
+  B0 seed 42 has a recorded validation evaluation under suite v1. The suite-v2
+  comparison tables await re-evaluation of B0 and the remaining model runs.
 }
 \paragraph{Interpreting the comparisons.}
 B0 versus B1 measures the change from corruption augmentation, and B1 versus
