@@ -9,7 +9,7 @@ import torch
 
 from rgmfa.engine import evaluator as E
 from rgmfa.models import build_model
-from scripts import aggregate_results, benchmark_efficiency, make_figures, stats
+from scripts import aggregate_results, benchmark_efficiency, make_figures, plots, stats
 
 
 def test_checkpoint_to_validation_and_cpu_timing(tmp_path):
@@ -35,6 +35,10 @@ def test_checkpoint_to_validation_and_cpu_timing(tmp_path):
     assert len(report["conditions"]) == 10
     assert report["summary"]["unseen_accuracy"] is None
     assert report["conditions"][0]["n_samples"] == 1
+    phase2 = plots.generate(run, tmp_path / "phase2")
+    assert (phase2 / "tables/severity.csv").is_file()
+    assert (phase2 / "figures/confusion_clean.png").is_file()
+    assert json.loads((phase2 / "provenance.json").read_text())["metadata"]["checkpoint_sha256"] == E.file_sha256(run / "best.pt")
     timing = benchmark_efficiency.measure(run, device="cpu", batch_sizes=[1], warmup=0, iterations=1, repeats=1)
     assert timing[0]["latency_ms_per_image"] > 0
     assert timing[0]["total_params"] == sum(p.numel() for p in model.parameters())

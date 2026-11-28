@@ -197,13 +197,19 @@ def _write_csv(path, rows):
         writer.writerows(rows)
 
 
-def write_reports(report, rows, run_dir, split, metadata):
-    """Keep the repo's eval_<split>.json and paired predictions_<split>.npz."""
+def _output_paths(run_dir, split):
     out = Path(run_dir)
     paths = [out / f"eval_{split}.json", out / f"eval_{split}_conditions.csv",
              out / f"eval_{split}_per_class.csv", out / f"predictions_{split}.npz"]
-    if any(path.exists() for path in paths):
+    if any(path.exists() for path in paths) or (out / f".eval_{split}.lock").exists():
         raise FileExistsError("Evaluation artifacts already exist; use a new run/output directory")
+    return paths
+
+
+def write_reports(report, rows, run_dir, split, metadata):
+    """Keep the repo's eval_<split>.json and paired predictions_<split>.npz."""
+    out = Path(run_dir)
+    paths = _output_paths(out, split)
     out.mkdir(parents=True, exist_ok=True)
     payload = {**report, "metadata": metadata,
                "units": {"json_scores": "fraction", "csv_scores": "percent", "accuracy_drop_pp": "percentage points"},
@@ -337,8 +343,7 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
         raise ValueError("Final test requires real predictions and a complete suite")
     include_unseen = include_unseen or split == "test"
     run = Path(run_dir)
-    if (run / f"eval_{split}.json").exists():
-        raise FileExistsError("Evaluation artifacts already exist; use a new run/output directory")
+    _output_paths(run, split)
     checkpoint_path = run / checkpoint
     identity = {}
     if predictions_path is None:
@@ -405,8 +410,9 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
     if shutil.which("git"):
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True)
         metadata["code_commit"] = commit.stdout.strip() if commit.returncode == 0 else None
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True, text=True)
-        metadata["code_dirty"] = bool(status.stdout.strip()) if status.returncode == 0 else None
+        from rgmfa.utils.runlog import git_dirty
+
+        metadata["code_dirty"] = git_dirty()
     for name, path in (("predictions", predictions_path), ("suite", suite_path),
                        ("classes", classes_path), ("split_list", manifest_path)):
         metadata[name] = {"path": _portable_path(path), "sha256": file_sha256(path)} if path else None

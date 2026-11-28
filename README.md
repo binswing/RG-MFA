@@ -96,6 +96,24 @@ outside the main matrix (λ grid, data fraction), so the report lists them separ
 `--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
 Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
 
+## TV4 phase-2 deliverables
+
+The [TV4 phase-2 handoff](docs/tv4-phase2.md) covers clean/seen checkpoint
+scoring, confusion matrices, Accuracy by severity and automatic CSV tables.
+The phase-2 acceptance baseline B0 already has 25 epochs and a validation
+report under suite v1. Full B1/B2 training is a later experiment step.
+
+Render the saved B0 results without training or downloading weights:
+
+```sh
+python scripts/plots.py --run runs/B0_seed42 --out results/phase2_b0_v1_reproduced
+```
+
+The committed example is [results/phase2_b0_v1](results/phase2_b0_v1/README.md).
+The exporter needs only `eval_val.json`, preserves its suite/checkpoint
+provenance and writes PNG/PDF confusion and severity figures plus CSV tables.
+Use a fresh output directory; see [verification](docs/tv4_verification.md).
+
 ## Evaluate checkpoints
 
 Run commands from the repository root. Training writes the validation-selected checkpoint
