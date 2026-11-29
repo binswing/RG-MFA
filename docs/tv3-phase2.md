@@ -42,8 +42,13 @@ Validation of the 62,960 clean+seen inferences takes about 2 minutes per epoch a
 
 25 epochs on the full train split (18,900 images) on the RTX 2050: AMP, batch 32, `data.num_workers=2`.
 Training took **1.84 GPU-hours**: per epoch, ≈75 s training and ≈190 s validation. Validation is limited by CPU-side decoding
-and corruption with 2 workers. The best epoch was **24**, the last one. The numbers below come from `scripts/evaluate.py` on
-`best.pt` in fp32: selection 0.82973, against 0.82972 under AMP during training. They are validation only, from one seed.
+and corruption with 2 workers. The best epoch was **24**, the last one, selected under suite v1 (the suite at training time).
+All numbers are validation only, from one seed, and come from `scripts/evaluate.py` on `best.pt` in fp32.
+B0 was re-scored under **suite v2** on 29/11; that is the current report (next subsection).
+
+### Suite v1 (26/11, now in `runs/B0_seed42/suite_v1/`)
+
+Selection 0.82973, against 0.82972 under AMP during training.
 
 | Val | Accuracy (%) | Macro-F1 (%) |
 | --- | --- | --- |
@@ -57,11 +62,40 @@ and corruption with 2 workers. The best epoch was **24**, the last one. The numb
 | gaussian_blur (σ 0.8 / 1.6 / 2.4) | 93.11 | 74.17 | 54.37 |
 | jpeg (q 80 / 50 / 20) | 95.97 | 94.98 | 86.85 |
 
+### Suite v2 (29/11, current `runs/B0_seed42/eval_val.json`)
+
+Same `best.pt` (epoch 24), scored in place as agreed (`docs/tv2-phase2.md`, decision 2026-11-28): the four v1 artifacts
+were moved to `suite_v1/`, then `python scripts/evaluate.py --run runs/B0_seed42 --checkpoint best.pt --split val --workers 2`
+ran at commit `59a8d6f` with a clean tree (`code_dirty: false`), 3.4 min on the RTX 2050. No unseen family was scored.
+
+| Val | Accuracy (%) | Macro-F1 (%) |
+| --- | --- | --- |
+| Clean | 96.16 | 96.07 |
+| Mean of 9 seen conditions | 74.76 | |
+| **Selection score** | **0.8546** | |
+
+| Seen family (param) | L1 | L2 | L3 |
+| --- | --- | --- | --- |
+| gaussian_noise (σ 0.02 / 0.035 / 0.05) | 91.95 | 74.44 | 55.50 |
+| gaussian_blur (σ 0.9 / 1.5 / 2.3) | 91.68 | 77.43 | 57.18 |
+| jpeg (q 25 / 14 / 9) | 90.88 | 76.19 | 57.59 |
+
+- The v2 seen levels were calibrated on this checkpoint (B0 drop ≈5 / 20 / 40 pp), so B0's seen val accuracy is a
+  calibration target, not an independent result.
+- The epoch was selected under v1, and under v2 another epoch might have won. Only `best.pt` (epoch 24) and `last.pt`
+  were kept. v1's selection score was flat over the last four epochs, so this is accepted rather than retraining B0
+  (`docs/tv2-phase2.md` item 2).
+- This report is identical, per condition, to the scratch evaluation in the TV2 review on 28/11.
+  `aggregate_results.py --split val` reads B0 as v2 and ignores `suite_v1/`. TV4's v1 example
+  (`results/phase2_b0_v1/`) rebuilds from `suite_v1/` with identical provenance.
+- Every later run selects and reports under v2, so B0 and the two-view runs share one suite in the report.
+
 - Seen accuracy peaked at epoch 1 (72.65 %, with clean 90.25 %) and then stayed at 64–70 % while clean rose to 96 %.
   Selection still picked the last epoch, because clean gains outweigh the seen loss.
 - The selection score is flat over the last four epochs (0.8274–0.8297). Nothing suggests 25 epochs is too long for B0.
 - Committed: `runs/B0_seed42/` config.yaml, meta.json, log.csv, eval_val.json, eval_val_conditions.csv and
-  eval_val_per_class.csv. Kept local (git-ignored): `best.pt` (SHA256 `2fa4d395…0696`), `last.pt` and `predictions_val.npz`.
+  eval_val_per_class.csv (suite v2), plus the same three report files under `suite_v1/`. Kept local (git-ignored):
+  `best.pt` (SHA256 `2fa4d395…0696`), `last.pt` and both `predictions_val.npz`.
   On Windows these files are written with CRLF, and eval_val.json records the SHA256 of config.yaml and meta.json.
   `.gitattributes` therefore stores `runs/**` byte-exact (`-text`), so those hashes stay valid after a checkout on any OS.
 - Provenance: meta.json records `git_commit 61f367b`, dirty, because training started from the working tree before `c765984`
@@ -80,10 +114,14 @@ and corruption with 2 workers. The best epoch was **24**, the last one. The numb
    - initialise the gate's last layer to zero (uniform start);
    - add a gate-entropy term;
    - use a lower learning rate for the gate.
-3. **Suite fingerprint differs between machines.** `verify_data.py` on this laptop gives
+3. **Resolved (27–28/11):** after pinning, TV2's and TV3's laptops give the same fingerprint, for v1 (`415b41fe…5d62`) and
+   v2 (`43fa43b7…cdcd332`); only Kaggle is still to check. Original finding:
+   **Suite fingerprint differs between machines.** `verify_data.py` on this laptop gives
    `415b41fe…5d62`; TV2's notes recorded `6e865bd0…9697` before Pillow/OpenCV were pinned. Everyone should run
    `pip install -e .` (pinned versions), then `python scripts/verify_data.py`, and compare before the fingerprint is written at the freeze.
-4. **Seen severities are unbalanced for B0 (TV2, protocol §2).** The calibration aim is that at each level the three seen
+4. **Resolved by suite v2 (TV2, 27/11; B0 re-scored 29/11):** at each level the three seen families now cost B0
+   4.2–5.3 / 18.7–21.7 / 38.6–40.7 pp (`scripts/evaluate.py`). Original finding:
+   **Seen severities are unbalanced for B0 (TV2, protocol §2).** The calibration aim is that at each level the three seen
    families cost B0 a similar amount of accuracy. B0's drop from clean (96.16 %), in percentage points:
 
    | Level | gaussian_noise | gaussian_blur | jpeg |
