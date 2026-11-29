@@ -187,7 +187,7 @@ def test_measured_report_statistics_and_figures(tmp_path):
     suite_path = E.REPO / "configs/corruptions/eval_suite.yaml"
     for path in tmp_path.glob("*/eval_val.json"):
         payload = json.loads(path.read_text())
-        payload["metadata"]["suite"]["sha256"] = E.file_sha256(suite_path)
+        payload["metadata"]["suite"]["sha256"] = E.text_sha256(suite_path)
         path.write_text(json.dumps(payload))
     make_figures.generate(tmp_path, "val", out / "paper/figures", "P", "B2", data_root=tmp_path)
     with (out / "paper/figures/gate_distribution.csv").open() as stream:

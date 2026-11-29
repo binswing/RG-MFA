@@ -51,3 +51,46 @@ def test_git_dirty_ignores_run_outputs_but_not_new_code(tmp_path):
     (tmp_path / "b.py").unlink()
     (tmp_path / "a.py").write_text("x = 2\n")
     assert git_dirty(tmp_path) is True
+
+
+def _lf_and_crlf_copies(tmp_path, source):
+    text = source.read_bytes().replace(b"\r\n", b"\n")
+    lf, crlf = tmp_path / "lf" / source.name, tmp_path / "crlf" / source.name
+    for path, data in ((lf, text), (crlf, text.replace(b"\n", b"\r\n"))):
+        path.parent.mkdir()
+        path.write_bytes(data)
+    return lf, crlf
+
+
+def test_text_sha256_ignores_line_endings(tmp_path):
+    """Git checks configs out with CRLF on Windows and LF on Linux/Kaggle; their recorded hash must not differ."""
+    from rgmfa.data.splits import file_sha256, text_sha256
+    from rgmfa.engine.evaluator import REPO
+    lf, crlf = _lf_and_crlf_copies(tmp_path, REPO / "configs/corruptions/eval_suite.yaml")
+    assert file_sha256(lf) != file_sha256(crlf)
+    assert text_sha256(lf) == text_sha256(crlf) == file_sha256(lf)
+
+
+def test_run_meta_records_both_corruption_configs():
+    from rgmfa.data.splits import text_sha256
+    from rgmfa.engine.evaluator import REPO
+    from rgmfa.utils.config import load_config
+    meta = collect_meta(load_config(str(REPO / "configs/experiments/B2_aug_js.yaml")))
+    suite, train = REPO / meta["eval_suite"]["path"], REPO / meta["train_corruption"]["path"]
+    assert meta["eval_suite"]["sha256"] == text_sha256(suite) and meta["eval_suite"]["version"] >= 2
+    assert meta["train_corruption"]["sha256"] == text_sha256(train) and meta["train_corruption"]["version"] >= 3
+    assert "train_corruption" not in collect_meta(load_config(str(REPO / "configs/experiments/B0_resnet18.yaml")))
+
+
+def test_evaluator_suite_hash_is_the_same_for_crlf_and_lf(tmp_path):
+    """Runs scored on a Windows checkout and on Linux must be combinable by reports.read_runs."""
+    import json
+    from rgmfa.engine import evaluator as E
+    lf, crlf = _lf_and_crlf_copies(tmp_path, E.REPO / "configs/corruptions/eval_suite.yaml")
+    digests = []
+    for suite in (lf, crlf):
+        run = tmp_path / f"TV4_smoke_{suite.parent.name}"
+        E.evaluate(run, suite_path=suite, predictions_path=E.REPO / "examples/tv4/predictions.csv",
+                   classes_path=E.REPO / "examples/tv4/classes.txt", allow_partial=True, data_kind="synthetic_smoke")
+        digests.append(json.loads((run / "eval_val.json").read_text())["metadata"]["suite"]["sha256"])
+    assert digests[0] == digests[1]

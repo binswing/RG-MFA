@@ -68,6 +68,11 @@ Same `best.pt` (epoch 24), scored in place as agreed (`docs/tv2-phase2.md`, deci
 were moved to `suite_v1/`, then `python scripts/evaluate.py --run runs/B0_seed42 --checkpoint best.pt --split val --workers 2`
 ran at commit `59a8d6f` with a clean tree (`code_dirty: false`), 3.4 min on the RTX 2050. No unseen family was scored.
 
+Re-scored on 30/11 at commit `cfd11e9` (clean tree): that evaluator records the suite sha256 with LF line endings (`5bdc98…`),
+the same on every OS. The 29/11 report had recorded the Windows CRLF checkout's hash (`b18f8c…`), so the report tools
+would have refused to combine it with runs scored on Linux or Kaggle (`docs/tv2-phase3.md`, Review). The metrics, all
+per-condition results and `predictions_val.npz` (sha256 `a5f8c596…`) are identical. The superseded report remains in git history.
+
 | Val | Accuracy (%) | Macro-F1 (%) |
 | --- | --- | --- |
 | Clean | 96.16 | 96.07 |

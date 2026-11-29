@@ -121,6 +121,29 @@ def test_normalisation_uses_imagenet_stats():
     assert torch.allclose(white[:, 0, 0], (1 - torch.tensor(IMAGENET_MEAN)) / torch.tensor(IMAGENET_STD))
 
 
+def test_normalisation_is_exactly_invertible(img):
+    """Every uint8 pixel survives normalise -> invert -> round, so the model sees all the information
+    (scripts/check_pipeline.py relies on this to rebuild the clean view's pixels)."""
+    from scripts.check_pipeline import denorm_uint8
+    every_value = np.repeat(np.arange(256, dtype=np.uint8), 3).reshape(16, 16, 3)
+    for x in (img, every_value):
+        assert np.array_equal(denorm_uint8(ImageTransform(x.shape[0]).normalize(x)), x)
+
+
+def test_train_augmentation_only_flips_and_rotates(img):
+    """The train transform is the eval transform followed by one of the 8 flips/rotations: no crop, scale or colour change."""
+    from scripts.check_pipeline import dihedral8
+    plain, aug = ImageTransform(224), ImageTransform(224, hflip=True, vflip=True, rot90=True)
+    e = plain.geometric(img)
+    seen = set()
+    for k in range(40):
+        x = aug.geometric(img, rng=np.random.default_rng(k))
+        match = [i for i, v in enumerate(dihedral8(e)) if np.array_equal(x, v)]
+        assert match, f"draw {k} is not a flip/rotation of the eval pixels"
+        seen.add(match[0])
+    assert len(seen) == 8, "40 draws should reach all 8 flips/rotations"
+
+
 def test_eval_transform_resizes_without_crop():
     img = np.zeros((256, 256, 3), np.uint8)
     img[:, :16] = 255                                       # a stripe that a 224 centre crop would remove

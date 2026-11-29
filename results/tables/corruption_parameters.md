@@ -7,7 +7,7 @@ Eval seed 2026; fingerprint not written yet (written at the design freeze). Corr
 |---|---|---|---|---|---|---|---|---|
 | `gaussian_noise` | seen | sigma (std. dev. on [0,1] RGB) | 0.02 | 0.035 | 0.05 | [0.015, 0.05] | x + sigma*N(0,1) per pixel and channel (float32), clip to [0,1], round to uint8 | NumPy (PCG64) |
 | `gaussian_blur` | seen | sigma (pixels) | 0.9 | 1.5 | 2.3 | [0.6, 2.3] | isotropic Gaussian, kernel 2*ceil(3*sigma)+1, reflect-101 border | OpenCV GaussianBlur |
-| `jpeg` | seen | quality (JPEG quality 1-100) | 25 | 14 | 9 | [9, 50] | encode + decode, 4:2:0 chroma subsampling, no optimisation | Pillow (libjpeg-turbo) |
+| `jpeg` | seen | quality (JPEG quality 1-100) | 25 | 14 | 9 | [9, 30] | encode + decode, 4:2:0 chroma subsampling, no optimisation | Pillow (libjpeg-turbo) |
 | `motion_blur` | unseen | kernel (PSF length in pixels) | 5 | 8 | 11 | - | anti-aliased linear PSF, angle ~ U[0,180) deg per image, reflect-101 border | NumPy + OpenCV filter2D |
 | `haze` | unseen | opacity (veil weight alpha) | 0.26 | 0.41 | 0.55 | - | I = (1 - alpha)*J + alpha*A, uniform veil, airlight A = 0.8 grey | NumPy |
 

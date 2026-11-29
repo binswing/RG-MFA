@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from rgmfa.engine.evaluator import REPO, file_sha256
+from rgmfa.engine.evaluator import REPO, text_sha256
 from rgmfa.engine.reports import MODELS, aligned, common_seeds, predictions, read_runs, write_csv
 from rgmfa.engine.tables import read_timing
 
@@ -174,7 +174,7 @@ def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path
         from rgmfa.data.corruptions import EvalSuite
         from rgmfa.data.transforms import ImageTransform
         meta = runs[model,shared[0]]["metadata"]
-        if file_sha256(suite_path) != meta["suite"]["sha256"]:
+        if text_sha256(suite_path) != meta["suite"]["sha256"]:   # line-ending independent, as recorded by the evaluator
             raise ValueError("Error grid needs the same suite as the evaluations")
         suite = EvalSuite(suite_path)
         transforms = {c.key: suite.corruption(c) for c in suite.conditions(("seen","unseen"))}

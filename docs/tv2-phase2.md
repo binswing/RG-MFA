@@ -50,6 +50,7 @@ At epoch 24, B0's seen mean is **74.76 %** and its selection score **0.8546** (v
 
 **Training ranges** (`train_seen.yaml`) run from the mildest value that costs B0 about 1 pp up to L3:
 noise σ [0.015, 0.05] (v1 [0.02, 0.12]), blur σ [0.6, 2.3] (v1 [0.5, 2.4]), JPEG q [9, 50] (v1 [20, 90]).
+*Update 29/11: JPEG later narrowed to q [9, 30] (`train_seen.yaml` v3), see `docs/tv2-phase3.md` finding 1.*
 A new test checks that every seen eval level lies inside its training range.
 
 ## Unseen families (protocol §2: no model, image statistics + visual check)

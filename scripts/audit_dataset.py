@@ -34,6 +34,7 @@ import pandas as pd
 from rgmfa.data.splits import (EXCLUSION_COLUMNS, SPLITS, build_manifest, find_exact_duplicates,
                                find_near_duplicates, load_classes, pixel_mae, read_exclusions, read_manifest,
                                read_split, write_exclusions)
+from rgmfa.data.corruptions import EvalSuite
 from rgmfa.data.transforms import IMAGENET_MEAN, IMAGENET_STD
 
 LIKELY_DUP_MAE = 10.0       # pixel MAE (0-255, 64x64 grey, best flip/rotation) below which a pair is a likely duplicate
@@ -115,6 +116,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--manifest", default="data/splits/manifest.csv")
     p.add_argument("--max-hamming", type=int, default=4)
+    p.add_argument("--suite", default="configs/corruptions/eval_suite.yaml", help="for the JPEG-level note in the EDA")
     p.add_argument("--root", default="data/raw/NWPU-RESISC45")
     p.add_argument("--splits-dir", default="data/splits")
     p.add_argument("--tables", default="results/tables")
@@ -228,7 +230,9 @@ def main() -> None:
     train = df[df["split"] == "train"]
     mean, std = channel_stats(train)
     q = df["jpeg_quality"].dropna()
-    by_src = df.groupby(["class", "source_split"]).size().unstack(fill_value=0)
+    suite = EvalSuite(a.suite)
+    jpeg_levels = suite.families["jpeg"]["levels"]
+    by_src =df.groupby(["class", "source_split"]).size().unstack(fill_value=0)
 
     def mmm(col: pd.Series) -> str:
         return f"{col.min()}/{int(col.median())}/{col.max()}"
@@ -277,7 +281,9 @@ def main() -> None:
         "",
         "## EDA",
         f"- Source JPEG quality (IJG-equivalent estimate): min {int(q.min())}, median {int(q.median())}, max {int(q.max())}; "
-        f"share >= 90: {(q >= 90).mean():.1%}. The eval suite's JPEG L1 is q=80.",
+        f"share >= 90: {(q >= 90).mean():.1%}. The eval suite's JPEG levels (v{suite.version}) are "
+        f"q={'/'.join(str(lv) for lv in jpeg_levels)}"
+        f"{', all below the source quality' if max(jpeg_levels) < q.min() else ' (a level at or above the source quality barely changes the image)'}.",
         f"- Mean file size {df['bytes'].mean() / 1024:.1f} KiB.",
         f"- Train RGB mean {np.round(mean, 3).tolist()} / std {np.round(std, 3).tolist()} "
         f"vs ImageNet {list(IMAGENET_MEAN)} / {list(IMAGENET_STD)} (informational only: normalisation stays ImageNet).",
