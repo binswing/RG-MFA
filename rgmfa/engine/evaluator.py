@@ -23,6 +23,7 @@ from contextlib import nullcontext
 import numpy as np
 import yaml
 
+from rgmfa.data.splits import text_sha256
 from rgmfa.metrics import classification_metrics
 
 
@@ -413,9 +414,11 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
         from rgmfa.utils.runlog import git_dirty
 
         metadata["code_dirty"] = git_dirty()
-    for name, path in (("predictions", predictions_path), ("suite", suite_path),
-                       ("classes", classes_path), ("split_list", manifest_path)):
-        metadata[name] = {"path": _portable_path(path), "sha256": file_sha256(path)} if path else None
+    # Text inputs are hashed with LF line endings, so the same commit gives the same hash on Windows and Linux
+    # (reports.read_runs refuses to combine runs whose suite/classes/split hashes differ).
+    for name, path, digest in (("predictions", predictions_path, file_sha256), ("suite", suite_path, text_sha256),
+                               ("classes", classes_path, text_sha256), ("split_list", manifest_path, text_sha256)):
+        metadata[name] = {"path": _portable_path(path), "sha256": digest(path)} if path else None
     for name in ("config.yaml", "meta.json"):
         path = run / name
         metadata[name] = {"path": _portable_path(path), "sha256": file_sha256(path)} if path.is_file() else None

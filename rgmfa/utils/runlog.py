@@ -12,6 +12,8 @@ from pathlib import Path
 import torch
 import torchvision
 
+from rgmfa.data.splits import text_sha256
+
 REPO = Path(__file__).resolve().parents[2]
 _PACKAGES = ("numpy", "pillow", "opencv-python-headless", "scikit-learn", "scikit-image", "pyyaml")
 OUTPUT_DIRS = ("runs", "results")  # written by runs and reports, not code
@@ -51,8 +53,9 @@ def gpu_info() -> dict:
 
 
 def collect_meta(cfg: dict | None = None) -> dict:
-    """git commit (+ dirty flag), split manifest sha256, eval-suite version and fingerprint, library
-    versions, GPU name + VRAM, start time. Missing pieces (no git, no splits yet) are recorded as None."""
+    """git commit (+ dirty flag), split manifest sha256, eval-suite version/fingerprint/sha256, training-corruption
+    config version/sha256, library versions, GPU name + VRAM, start time. Config hashes use LF line endings
+    (text_sha256), so they agree across OSes. Missing pieces (no git, no splits yet) are recorded as None."""
     meta = {
         "time_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "git_commit": _git("rev-parse", "HEAD"),
@@ -76,9 +79,15 @@ def collect_meta(cfg: dict | None = None) -> dict:
     if cfg:
         splits_dir = REPO / cfg.get("data", {}).get("splits_dir", "data/splits")
         meta["split_manifest_sha256"] = _sha256(splits_dir / "manifest.csv")
+        import yaml
         suite = cfg.get("eval", {}).get("suite")
         if suite and (REPO / suite).is_file():
-            import yaml
             s = yaml.safe_load((REPO / suite).read_text(encoding="utf-8"))
-            meta["eval_suite"] = {"path": suite, "version": s.get("version"), "fingerprint": s.get("fingerprint")}
+            meta["eval_suite"] = {"path": suite, "version": s.get("version"), "fingerprint": s.get("fingerprint"),
+                                  "sha256": text_sha256(REPO / suite)}
+        corruption = cfg.get("train", {}).get("corruption")
+        if corruption and corruption != "augmix" and (REPO / corruption).is_file():
+            c = yaml.safe_load((REPO / corruption).read_text(encoding="utf-8")) or {}
+            meta["train_corruption"] = {"path": corruption, "version": c.get("version"),
+                                        "sha256": text_sha256(REPO / corruption)}
     return meta

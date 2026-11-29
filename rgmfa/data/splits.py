@@ -87,6 +87,13 @@ def file_sha256(path: str | Path) -> str:
     return h.hexdigest()
 
 
+def text_sha256(path: str | Path) -> str:
+    """sha256 of a text file with CRLF normalised to LF: the same value on every OS. Git checks text files out with
+    CRLF on Windows (core.autocrlf) and LF elsewhere, so file_sha256 of e.g. eval_suite.yaml would differ between
+    machines for the same commit. For an LF file this equals file_sha256 and git's own blob content hash input."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def write_sha256sums(splits_dir: str | Path, names: list[str]) -> list[str]:
     """SHA256SUMS in `sha256sum -c` format, sorted by name. Returns the lines."""
     d = Path(splits_dir)

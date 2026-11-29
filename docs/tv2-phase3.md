@@ -109,3 +109,38 @@ Only the audit decodes test images, to check the files and duplicates, never to 
 python scripts/audit_dataset.py --max-hamming 4     # final audit, about 6 min (decodes and hashes all 31,500 images)
 python scripts/check_pipeline.py                    # pipeline check + corruption test report, about 3 min
 ```
+
+## Review (30 November 2026, TV3)
+
+Plan check: the phase 3 tasks and deliverables are complete (inputs, normalisation, split, corrupted samples, leakage;
+final audit and corruption test report). The Kaggle fingerprint and the team confirmations are still open.
+
+Reproduced on TV3's laptop (RTX 2050): `check_pipeline.py` gives 31 PASS, 0 FAIL, 2 INFO, and every check, table and
+statistic is identical to the committed report, so the data pipeline agrees across the two machines. The full test suite passes.
+
+Accepted (decision log, 2026-11-30): `train_seen.yaml` v3, JPEG q [9, 30].
+
+Changed in review (`scripts/check_pipeline.py`):
+- The test/unseen refusal checks call `evaluate()` on a run folder that does not exist, not on `runs/B0_seed42`. If the
+  freeze guard ever regressed, the check now fails at the missing checkpoint instead of scoring B0 on test images.
+  This was tested by bypassing the guard: FAIL, no file written.
+- The report records whether the tree had uncommitted changes, plus the version and line-ending-independent sha256 of
+  both corruption configs. The committed report had said "commit `0fe5a00`" although it was produced with the
+  uncommitted v3 yaml.
+- `--root` now applies to every section and to the figure. Section 3 and the figure used to read the configs' data path.
+
+Found and fixed in review, before any run is split across machines:
+- **Problem.** On Windows, git checks the corruption configs out with CRLF line endings (`core.autocrlf`). The evaluator
+  recorded the raw sha256 of `eval_suite.yaml`, so the same commit gave `b18f8c…` on Windows and `5bdc98…` on Linux or Kaggle.
+  The report tools refuse to combine runs whose suite hash differs, so laptop runs and Kaggle runs could not have been
+  reported together.
+- **Shared helper.** `rgmfa.data.splits.text_sha256` hashes a text file with LF line endings. It gives the same value on
+  every OS, and for an LF file it equals the plain sha256.
+- **Where it is used.** The evaluator hashes the suite, classes and split list with it (the classes and split hashes are
+  unchanged, since those files are LF everywhere), and `make_figures.py` checks the suite with it. `check_pipeline.py`
+  uses it too.
+- **Run metadata.** Every run's `meta.json` now also records the eval suite's sha256 and the training corruption config
+  (`train_corruption`: path, version, sha256), the suggestion in finding 1.
+- **Tests.** CRLF and LF copies give one hash; the evaluator records the same suite hash for both; run metadata records both configs.
+- **B0.** Its committed v2 report carries the old Windows hash (`b18f8c…`), so it is re-scored in place with the fixed
+  evaluator. A dry run on a scratch copy recorded `5bdc98…` and gave identical metrics and per-condition results.
