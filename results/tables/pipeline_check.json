@@ -1,6 +1,17 @@
 {
- "commit": "0fe5a00",
- "date": "2026-11-29",
+ "commit": "cfd11e9",
+ "code_dirty": false,
+ "date": "2026-11-30",
+ "configs": {
+  "configs/corruptions/eval_suite.yaml": {
+   "version": 2,
+   "sha256_lf": "5bdc98407e2281d4fa09309c830e90780dd37d51da5d98b491b741589c80bf67"
+  },
+  "configs/corruptions/train_seen.yaml": {
+   "version": 3,
+   "sha256_lf": "2353db4af4a59ff4c36026e70f337172c6b75f229a579ae76974096645e1aef6"
+  }
+ },
  "summary": {
   "PASS": 31,
   "INFO": 2

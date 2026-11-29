@@ -24941,7 +24941,7 @@
     "device": "cuda",
     "image_size": 224,
     "training_seed": 42,
-    "created_utc": "2026-11-28T23:58:18.960607+00:00",
+    "created_utc": "2026-11-29T23:04:28.739779+00:00",
     "split": "val",
     "data_kind": "real",
     "run_id": "B0_seed42",
@@ -24958,12 +24958,12 @@
       "scikit-learn": "1.9.1",
       "PyYAML": "6.0.3"
     },
-    "code_commit": "59a8d6fb017d38529c0d91e5a6b0b45784294468",
+    "code_commit": "cfd11e957e329593e9054d4872aefa008516d33b",
     "code_dirty": false,
     "predictions": null,
     "suite": {
       "path": "configs/corruptions/eval_suite.yaml",
-      "sha256": "b18f8c173213b58715329995e2a64e36cc888699cad56b6447622fc227def8a8"
+      "sha256": "5bdc98407e2281d4fa09309c830e90780dd37d51da5d98b491b741589c80bf67"
     },
     "classes": {
       "path": "data/splits/classes.txt",
