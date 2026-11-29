@@ -1,0 +1,434 @@
+{
+ "commit": "0fe5a00",
+ "date": "2026-11-29",
+ "summary": {
+  "PASS": 31,
+  "INFO": 2
+ },
+ "normalised_stats": {
+  "mean": [
+   -0.524,
+   -0.343,
+   -0.289
+  ],
+  "std": [
+   0.87,
+   0.803,
+   0.805
+  ]
+ },
+ "checks": [
+  {
+   "section": "1. Splits and leakage",
+   "check": "classes.txt",
+   "status": "PASS",
+   "detail": "45 names, sorted and unique: True"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "split files unchanged",
+   "status": "PASS",
+   "detail": "6 files match SHA256SUMS: classes.txt, exclusions.csv, manifest.csv, test.txt, train.txt, val.txt"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "split sizes",
+   "status": "PASS",
+   "detail": "train 18,900 / val 6,296 / test 6,298 (protocol: 18,900 / 6,296 / 6,298)"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "every split has all 45 classes",
+   "status": "PASS",
+   "detail": "train 391-460 per class; val 117-178 per class; test 115-169 per class (lists are not class-stratified)"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "lists sorted, no duplicate lines",
+   "status": "PASS",
+   "detail": "train/val/test.txt are sorted with unique IDs"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "no image ID in two splits",
+   "status": "PASS",
+   "detail": "train&val: 0, train&test: 0, val&test: 0"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "excluded duplicates are in no split",
+   "status": "PASS",
+   "detail": "6 excluded (val 4, test 2); found in a split: 0"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "train never changed by exclusions",
+   "status": "PASS",
+   "detail": "every excluded image is the val/test member of its pair"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "manifest agrees with the lists",
+   "status": "PASS",
+   "detail": "31,500 manifest rows = splits + exclusions; split column consistent: True"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "data version",
+   "status": "PASS",
+   "detail": "sha256(manifest.csv) = 8623eb00...a31e"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "no identical file in two splits (sha256)",
+   "status": "PASS",
+   "detail": "0 sha256 values shared across splits after exclusions"
+  },
+  {
+   "section": "1. Splits and leakage",
+   "check": "no near-duplicate across splits (final audit)",
+   "status": "PASS",
+   "detail": "6 likely cross-split pairs (sha256, or pHash <= 4 over 8 flips/rotations with MAE <= 10); unresolved: 0; later-split member not excluded: 0"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "design freeze",
+   "status": "INFO",
+   "detail": "no DESIGN FREEZE row yet: test and unseen evaluation must stay locked"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "evaluator refuses the test split",
+   "status": "PASS",
+   "detail": "raises before loading anything: A real DESIGN FREEZE: decision is required before test or unseen evaluation"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "evaluator refuses unseen families",
+   "status": "PASS",
+   "detail": "raises before loading anything: A real DESIGN FREEZE: decision is required before test or unseen evaluation"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "test-set access log",
+   "status": "PASS",
+   "detail": "0 test accesses logged in protocol section 6"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "experiment configs",
+   "status": "PASS",
+   "detail": "9 configs: train split only, train corruption = configs/corruptions/train_seen.yaml (seen families) or none, eval suite = configs/corruptions/eval_suite.yaml, selection on clean + seen val, full train split. A0_layer4_proj: gaussian_noise+gaussian_blur+jpeg; A1_uniform: gaussian_noise+gaussian_blur+jpeg; A1c_concat: gaussian_noise+gaussian_blur+jpeg; A2_gate: gaussian_noise+gaussian_blur+jpeg; B0_resnet18: none (clean); B1_aug: gaussian_noise+gaussian_blur+jpeg; B2_aug_js: gaussian_noise+gaussian_blur+jpeg; P_rgmfa: gaussian_noise+gaussian_blur+jpeg; X_augmix: augmix (not implemented)"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "training cannot use unseen families",
+   "status": "PASS",
+   "detail": "RandomSeenCorruption refuses ['motion_blur', 'haze']"
+  },
+  {
+   "section": "2. Protocol guards",
+   "check": "normalisation fixed, applied once",
+   "status": "PASS",
+   "detail": "fixed ImageNet mean/std (0.485, 0.456, 0.406) / (0.229, 0.224, 0.225); no second normalisation or statistics fitted in the model or trainer code (matches: none)"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "dataset sizes",
+   "status": "PASS",
+   "detail": "train 18,900 (two_view=True, corruption=RandomSeenCorruption); val 6,296"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "trainer validates on clean + seen only",
+   "status": "PASS",
+   "detail": "10 val conditions: clean + gaussian_blur L1, gaussian_blur L2, gaussian_blur L3, gaussian_noise L1, gaussian_noise L2, gaussian_noise L3, jpeg L1, jpeg L2, jpeg L3"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "item contract",
+   "status": "PASS",
+   "detail": "64 train (both views) + 64 val items: float32 [3,224,224], finite, label = index of the ID's class in classes.txt; problems: none"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "normalised value range",
+   "status": "PASS",
+   "detail": "normalised clean val (300 images): channel mean [-0.524, -0.343, -0.289], std [0.87, 0.803, 0.805]. Near 0/1 as expected for ImageNet stats on aerial RGB; a missing /255 or a double normalisation would leave this range"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "normalisation is exactly invertible",
+   "status": "PASS",
+   "detail": "uint8 -> normalise -> invert -> round gives back every pixel exactly (100 val images, max error 0)"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "train augmentation = flips/rot90 of the eval pixels",
+   "status": "PASS",
+   "detail": "ImageTransform(size=224, hflip=True, vflip=True, rot90=True): every augmented train image is one of the 8 flips/rotations of the eval pixels (no crop, colour or scale change); mismatches 0/64"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "two views share the geometry",
+   "status": "PASS",
+   "detail": "corrupted view = corruption(clean view's flipped/rotated pixels) on 32 train images (max abs diff 0.0e+00)"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "eval corruption deterministic across processes",
+   "status": "PASS",
+   "detail": "noise L2, blur L3, JPEG L3 on 48 val images: identical across global seeds and between the main process and 2 spawned DataLoader workers"
+  },
+  {
+   "section": "3. Input pipeline (real images)",
+   "check": "images per condition",
+   "status": "INFO",
+   "detail": "val: (1 clean + 9 seen) x 6,296 = 62,960 inferences per epoch / evaluation; test after the freeze: (1 + 15) x 6,298 = 100,768 per checkpoint (from the lists)"
+  },
+  {
+   "section": "4. Corruption test report",
+   "check": "every condition: uint8 224x224, deterministic, input untouched, image changed",
+   "status": "PASS",
+   "detail": "15 conditions x 200 val images (table below)"
+  },
+  {
+   "section": "4. Corruption test report",
+   "check": "severity grows L1 < L2 < L3",
+   "status": "PASS",
+   "detail": "mean pixel change increases with the level for every family; per image: gaussian_noise 100 %, gaussian_blur 100 %, jpeg 100 %, motion_blur 96 %, haze 100 %"
+  },
+  {
+   "section": "4. Corruption test report",
+   "check": "byte-identical across machines (fingerprint)",
+   "status": "PASS",
+   "detail": "suite v2 fingerprint 43fa43b7...cdcd332 = the value recorded in docs/protocol.md section 2 (TV2 and TV3 laptops): True"
+  },
+  {
+   "section": "4. Corruption test report",
+   "check": "training corruption draws",
+   "status": "PASS",
+   "detail": "30,000 draws from train_seen.yaml: only seen families, about 1/3 each, every level inside its range (table below)"
+  },
+  {
+   "section": "4. Corruption test report",
+   "check": "training corruption reproducible from the training seed",
+   "status": "PASS",
+   "detail": "training corruption follows the torch seed (DataLoader: base_seed + worker_id, new base_seed each epoch): same seed identical True, other seed differs True"
+  }
+ ],
+ "conditions": [
+  {
+   "family": "gaussian_noise",
+   "group": "seen",
+   "level": "L1",
+   "param": 0.02,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 4.06
+  },
+  {
+   "family": "gaussian_noise",
+   "group": "seen",
+   "level": "L2",
+   "param": 0.035,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 7.1
+  },
+  {
+   "family": "gaussian_noise",
+   "group": "seen",
+   "level": "L3",
+   "param": 0.05,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 10.12
+  },
+  {
+   "family": "gaussian_blur",
+   "group": "seen",
+   "level": "L1",
+   "param": 0.9,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 4.08
+  },
+  {
+   "family": "gaussian_blur",
+   "group": "seen",
+   "level": "L2",
+   "param": 1.5,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 6.56
+  },
+  {
+   "family": "gaussian_blur",
+   "group": "seen",
+   "level": "L3",
+   "param": 2.3,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 8.83
+  },
+  {
+   "family": "jpeg",
+   "group": "seen",
+   "level": "L1",
+   "param": 25.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 5.31
+  },
+  {
+   "family": "jpeg",
+   "group": "seen",
+   "level": "L2",
+   "param": 14.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 6.9
+  },
+  {
+   "family": "jpeg",
+   "group": "seen",
+   "level": "L3",
+   "param": 9.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 8.7
+  },
+  {
+   "family": "motion_blur",
+   "group": "unseen",
+   "level": "L1",
+   "param": 5.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 4.49
+  },
+  {
+   "family": "motion_blur",
+   "group": "unseen",
+   "level": "L2",
+   "param": 8.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 7.02
+  },
+  {
+   "family": "motion_blur",
+   "group": "unseen",
+   "level": "L3",
+   "param": 11.0,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 8.7
+  },
+  {
+   "family": "haze",
+   "group": "unseen",
+   "level": "L1",
+   "param": 0.26,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 29.44
+  },
+  {
+   "family": "haze",
+   "group": "unseen",
+   "level": "L2",
+   "param": 0.41,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 46.42
+  },
+  {
+   "family": "haze",
+   "group": "unseen",
+   "level": "L3",
+   "param": 0.55,
+   "images": 200,
+   "uint8_224": true,
+   "deterministic": true,
+   "input_untouched": true,
+   "changed_pct": 100.0,
+   "mae_mean": 62.29
+  }
+ ],
+ "train_draws": [
+  {
+   "family": "gaussian_noise",
+   "range": "[0.015, 0.05]",
+   "share_pct": 33.0,
+   "min": 0.015,
+   "max": 0.05,
+   "at_least_L1_pct": 85.5,
+   "at_least_L2_pct": 42.5,
+   "at_least_L3_pct": 0.0
+  },
+  {
+   "family": "gaussian_blur",
+   "range": "[0.6, 2.3]",
+   "share_pct": 33.7,
+   "min": 0.6002,
+   "max": 2.2997,
+   "at_least_L1_pct": 82.2,
+   "at_least_L2_pct": 47.0,
+   "at_least_L3_pct": 0.0
+  },
+  {
+   "family": "jpeg",
+   "range": "[9, 30]",
+   "share_pct": 33.2,
+   "min": 9.0,
+   "max": 30.0,
+   "at_least_L1_pct": 79.1,
+   "at_least_L2_pct": 25.7,
+   "at_least_L3_pct": 2.3
+  }
+ ]
+}

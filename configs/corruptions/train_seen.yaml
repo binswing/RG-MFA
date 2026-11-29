@@ -3,8 +3,13 @@
 # test numbers do not just measure memorised settings. Freeze together with eval_suite.yaml.
 # Range rule (suite v2, 2026-11-27): from the mildest value that costs B0 about 1 pp of val accuracy
 # up to the eval L3 level (results/tables/severity_calibration_b0.csv), so the range moves with the levels.
+# Exception (v3, 2026-11-29, TV2): JPEG is drawn from q [9, 30], not [9, 50]. Sampling is uniform in q, and
+# q 26-50 barely changes the image (B0 -1.2 to -5 pp), so with [9, 50] only 39 % of JPEG draws reached L1
+# (noise 86 %, blur 82 %). With [9, 30] about 79 % do. Evidence: results/tables/pipeline_check.md, docs/tv2-phase3.md.
+# History: v1 scaffold (noise [.02,.12], blur [.5,2.4], jpeg [20,90]); v2 2026-11-27 (jpeg [9,50]); v3 2026-11-29.
+version: 3
 apply_to: second_view              # the clean view is never corrupted
 families:                          # one family drawn uniformly per image
   gaussian_noise: {sigma: [0.015, 0.05]}      # on [0,1] RGB, clamp, then quantise to uint8 (B0 -1.4 pp at 0.015)
   gaussian_blur:  {sigma: [0.6, 2.3]}         # pixels at 224 x 224 (B0 -1.1 pp at 0.6)
-  jpeg:           {quality: [9, 50]}          # PIL encoder, 4:2:0 subsampling (B0 -1.2 pp at q50)
+  jpeg:           {quality: [9, 30]}          # PIL encoder, 4:2:0 subsampling (B0 -3.5 pp at q30; see the exception above)
