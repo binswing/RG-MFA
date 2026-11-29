@@ -96,6 +96,42 @@ outside the main matrix (λ grid, data fraction), so the report lists them separ
 `--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
 Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
 
+## Checkpoint storage
+
+Weights and prediction arrays are git-ignored. They are kept in the private Hugging Face repo
+[`DL-261/rgmfa-runs`](https://huggingface.co/DL-261/rgmfa-runs) (organization `DL-261`, team members only), under
+the same paths as in `runs/`. Git keeps each run's small files: config, meta, log and evaluation reports.
+
+| File | Upload |
+| --- | --- |
+| `best.pt` | Always: the test evaluation and the efficiency benchmark load it |
+| `predictions_<split>.npz` | Always: the paired statistics and error analysis read it |
+| `last.pt` | Only to continue an unfinished run on another machine |
+
+The member who trained a run uploads it once `run_matrix.py` has trained and evaluated it. The `hf` CLI is not a project
+dependency: `pip install -U huggingface_hub` (preinstalled on Kaggle and Colab).
+
+```sh
+hf auth login      # once per machine; on Kaggle/Colab store the token as the secret HF_TOKEN instead
+hf upload DL-261/rgmfa-runs runs/B1_seed42/best.pt B1_seed42/best.pt --commit-message "B1_seed42"
+hf upload DL-261/rgmfa-runs runs/B1_seed42/predictions_val.npz B1_seed42/predictions_val.npz --commit-message "B1_seed42"
+```
+
+Download into `runs/`, where the tools expect the files:
+
+```sh
+hf download DL-261/rgmfa-runs --include "B1_seed42/*" --local-dir runs
+```
+
+Check a downloaded `best.pt` against the committed record. `sha256sum runs/<id>/best.pt` (PowerShell:
+`Get-FileHash runs/<id>/best.pt`) must equal `metadata.checkpoint_sha256` in the run's `eval_val.json`, which is
+also in `experiments/index.csv`. The report tools compare each `.npz` with `paired_predictions_sha256` themselves.
+At the design freeze, tag the repo (`hf repos tag create DL-261/rgmfa-runs design-freeze`), so the test evaluation
+uses exactly the frozen weights. The Hub's commit history keeps anything that is later overwritten.
+
+One-time setup by an organization admin: `hf repos create DL-261/rgmfa-runs --type model --private`. Give members
+who train write access and the others read access. Never put a token in a notebook, a config or git.
+
 ## TV4 phase-2 deliverables
 
 The [TV4 phase-2 handoff](docs/tv4-phase2.md) covers clean/seen checkpoint
@@ -169,7 +205,8 @@ The generated bundle contains CSV tables and a standalone paper source tree.
 Compile `results/report_test/paper/main.tex` following the [LNCS instructions](paper/README.md).
 `--output-root` (tables), `--out` (figures/statistics/timing) and `--runs-dir`
 allow separate report versions. Choose fresh output paths when adding runs
-to a comparison. No trained checkpoints are distributed with this revision.
+to a comparison. Trained checkpoints are not distributed publicly; team members fetch them from the private
+repo described under [Checkpoint storage](#checkpoint-storage).
 
 ## Ground rules
 

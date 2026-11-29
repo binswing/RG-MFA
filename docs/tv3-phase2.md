@@ -146,4 +146,7 @@ ran at commit `59a8d6f` with a clean tree (`code_dirty: false`), 3.4 min on the 
   With 2 workers on this laptop, expect ≈2.3 h per two-view run: ≈135 s training (279 img/s, both views) plus ≈190 s
   validation per epoch, as measured in B0, for 25 epochs. That is ≈16 h for B1, B2, the λ grid, A1, A2 and P at seed 42,
   and ≈14 h more for B2, A2 and P at seeds 123 and 2026. Kaggle (4 workers) should be faster.
-- Share checkpoints: a storage URL and SHA256 per `best.pt` are still needed (weights are git-ignored).
+- Share checkpoints in the private Hugging Face repo `DL-261/rgmfa-runs` (README, Checkpoint storage); the SHA256 of
+  each `best.pt` is in its `eval_val.json` and `experiments/index.csv`. The repo was created on 29/11 (private), and B0's
+  `best.pt`, `predictions_val.npz` and `suite_v1/predictions_val.npz` are uploaded. A fresh download matched all three hashes
+  recorded in the committed `eval_val.json` files.
