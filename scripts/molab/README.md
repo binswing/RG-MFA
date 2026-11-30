@@ -40,8 +40,8 @@ access to GitHub. Results go to Hugging Face, and a laptop commits the small fil
 
 ## The cells
 
-Paste each block into its own cell. Cells 1 to 4 never change. Cell 5 holds the current task, and cell 6 shows how far
-it has got. `tests/test_molab_cells.py` runs these exact cells through marimo, so copy them unchanged.
+Paste each block into its own cell. Cells 1 to 4 rarely change (cell 2 last changed on 01/12). Cell 5 holds the
+current task, and cell 6 shows how far it has got. `tests/test_molab_cells.py` runs these exact cells through marimo, so copy them unchanged.
 
 ```python
 # cell 1: setup. Runs once per session. Needs the molab secrets GITHUB_TOKEN and HF_TOKEN (see "Secrets").
@@ -93,8 +93,10 @@ if not os.path.isdir(REPO):
 ```
 
 ```python
-# cell 2: fetch the newest code. Run it whenever Claude says "pull", then run cell 5 again yourself.
-sh("git pull", cwd=REPO)
+# cell 2: fetch the newest code. Run it whenever Claude says "pull", then run cell 5 again yourself. The clone only
+# holds the team's code, so it is set to origin/master as it is: a file left in the way is replaced, and a pull can no
+# longer fail on one (molab, 30/11: a failed git pull left job 02 on the old code).
+sh("git fetch origin && git reset --hard origin/master", cwd=REPO)
 ```
 
 ```python
@@ -115,16 +117,24 @@ else:
 ```
 
 ```python
-# cell 5: the current task. Now (job 02): the test suite (about 1 minute), then one background job with seed 42 and
-# lambda = 1 (decisions.md 2026-12-01): B2, A1, A2 and P, about 2 hours. Each run is stored on Hugging Face under molab/
-# as soon as it is evaluated. Whenever cell 6 says "not running" before the job has ended with exit code 0, run this
-# cell again: the stored runs are skipped. When it has ended, download the notebook as 02_seed42_b2_a1_a2_p.ipynb.
-# --runs-dir is outside the clone: the clone's runs/ holds the committed files of earlier runs, which train.py refuses.
-TRAIN = (f"{PY} scripts/run_matrix.py --runs-dir /tmp/rgmfa-runs --hf-repo DL-261/rgmfa-runs --hf-prefix molab/ "
-         f"--set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
+# cell 5: the current task. Now (job 02b): the test suite (about 1 minute), then one background job with seed 42 and
+# lambda = 1 (decisions.md 2026-12-01): B2, A1, A2 and P, about 2 hours. (Job 02 trained them at lambda = 4, the old
+# code; they are kept as variants.) Each run is stored on Hugging Face under molab/ as soon as it is evaluated.
+# Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell again: the stored runs
+# are skipped. When it has ended, download the notebook as 02b_seed42_b2_a1_a2_p.ipynb.
+# The job starts only on the code of origin/master. It trains into a folder of its own outside the clone, so neither
+# the clone's runs/ nor a run left by an earlier job in this session is taken for one of its runs.
+JOB_ID = "02b"
+TRAIN = (f"{PY} scripts/run_matrix.py --runs-dir /tmp/rgmfa-runs/{JOB_ID} --hf-repo DL-261/rgmfa-runs "
+         f"--hf-prefix molab/ --set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
 JOB = f"{TRAIN} --configs B2 A1 A2 P --seeds 42"
+AT_MASTER = ('git fetch -q origin && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" '
+             '&& git log -1 --format="training commit %h: %s"')
 if not DATA_OK:
     print("not run: cell 4 failed")
+elif sh(AT_MASTER, cwd=REPO) != 0:
+    print("not run: the clone is not at origin/master. Run cell 2, check that it ends without an exit code, "
+          "then run this cell again")
 elif sh(f"{PY} -m pytest -q", cwd=REPO) == 0:
     sh(f"{PY} scripts/molab/job.py start --name train --dir {JOBS} -- bash -c {shlex.quote(JOB)}", cwd=REPO)
 ```
@@ -141,7 +151,8 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
 - marimo re-runs cells on its own. Running cell 1 also runs every cell that uses `sh`, so cells 2 to 6 follow by
   themselves, and a notebook that restarts may run everything again. That is fine: every step is safe to repeat.
   `job.py start` starts nothing while the job runs, and `run_matrix.py` skips the runs already stored on Hugging Face.
-- Running cell 2 (the pull) does not re-run cell 5. After a pull, run cell 5 yourself.
+- Running cell 2 (the pull) does not re-run cell 5. After a pull, run cell 5 yourself. Cell 5 starts nothing while
+  the clone is not at origin/master, so a pull that failed or was forgotten cannot train old code.
 - A name can be defined in only one cell. Do not copy `sh`, or any `import` line, into another cell.
 - If `/tmp/RG-MFA` is gone when you come back, the session was reset. Run cell 1: it clones again and the rest follows.
 - A run cut off by the end of a session is lost, because its folder in `/tmp` is gone. Running cell 5 in the new session
@@ -155,12 +166,13 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
   folder that exists in the repo is never written again.
 - Download the notebook as a Jupyter notebook (`.ipynb`) when a task has ended: it keeps what the cells printed (the
   Markdown download does not). Name it `NN_what.ipynb` (the name is in the comment of cell 5) and keep it in
-  `scripts/molab/result/`, which is git-ignored. Or paste what cells 5 and 6 printed into the chat.
+  `scripts/molab/runs/`, which is git-ignored. Or paste what cells 5 and 6 printed into the chat.
 
 | File | Task |
 | --- | --- |
 | `01_seed42_lambda_b0_b1.ipynb` | first session: checks, test suite; seed 42: B2 with lambda 4, 1 and 12, then B0 and B1 (job name `seed42`) |
-| `02_seed42_b2_a1_a2_p.ipynb` | seed 42 with lambda = 1: B2, A1, A2 and P (job name `train`, from here on) |
+| `02_seed42_b2_a1_a2_p.ipynb` | meant as seed 42 with lambda = 1: B2, A1, A2 and P (job name `train`, from here on). Its git pull had failed, so A1, A2 and P trained at lambda = 4 (kept as `A1/A2/P_lam4_seed42`), and job 01's lambda = 4 B2 was stored again as `B2_seed42` (deleted) |
+| `02b_seed42_b2_a1_a2_p.ipynb` | seed 42 with lambda = 1: B2, A1, A2 and P |
 
 ## When something fails
 
@@ -175,3 +187,5 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
 | `cannot write to DL-261/rgmfa-runs` | `HF_TOKEN` is missing or read-only | make a token with write access to the repo and restart |
 | `--hf-repo needs a --runs-dir outside the repo` | cell 5 trains into the clone's `runs/`, which holds the laptop runs' committed files | copy cell 5 again from this README (it has `--runs-dir /tmp/rgmfa-runs`) |
 | `[fail] <run>: train.py ended with exit code N; going on with the next run` (cell 6) | that run failed; the runs after it still train, and the job ends with exit code 1 | send the output of cell 6; the traceback is above the line in `storage/jobs/<job>.log` |
+| `not run: the clone is not at origin/master` (cell 5) | cell 2 was not run after Claude's last push, or it failed | run cell 2; it must end without `[exit code N]`; then run cell 5 |
+| `[fail] <run>: ... was trained with another config (...)` (cell 6) | a run of that name exists with other settings, e.g. trained before a config change; it is not skipped and not stored | send the output of cell 6: the stored run is renamed to a variant on Hugging Face, then run cell 5 again |

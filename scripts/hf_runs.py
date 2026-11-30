@@ -28,6 +28,10 @@ NOT_STORED = {"last.pt"}                   # the resume state: 3x the size of be
 FINISHED = ("best.pt", "eval_val.json")    # a run is pushed only when it is trained and evaluated
 
 
+NOT_RETRIED = ("RepositoryNotFoundError", "GatedRepoError", "EntryNotFoundError", "RemoteEntryNotFoundError",
+               "FileNotFoundError")       # about the repo or the file, not the network: trying again cannot help
+
+
 class RunExists(RuntimeError):
     """The run's folder is already in the repo."""
 
@@ -47,7 +51,7 @@ def retried(call, what: str, attempts: int = 4, wait: float = 5.0):
         except (RunExists, ValueError, PermissionError):
             raise
         except Exception as err:  # noqa: BLE001 - network errors come in many types
-            if type(err).__name__ in ("RepositoryNotFoundError", "GatedRepoError") or attempt == attempts:
+            if type(err).__name__ in NOT_RETRIED or attempt == attempts:
                 raise
             delay = wait * 2 ** (attempt - 1)
             print(f"  {what} failed ({type(err).__name__}); attempt {attempt + 1} of {attempts} in {delay:.0f} s",
@@ -72,6 +76,15 @@ def stored_runs(client, repo_id: str = REPO_ID, prefix: str = "") -> set[str]:
     files = retried(lambda: client.list_repo_files(repo_id), f"listing {repo_id}")
     return {path[len(prefix):].split("/", 1)[0] for path in files
             if path.startswith(prefix) and "/" in path[len(prefix):]}
+
+
+def stored_config(client, run: str, repo_id: str = REPO_ID, prefix: str = "") -> dict:
+    """The config.yaml of a stored run, as the trainer wrote it."""
+    import yaml
+
+    path = retried(lambda: client.hf_hub_download(repo_id=repo_id, filename=f"{prefix}{run}/config.yaml"),
+                   f"reading {prefix}{run}/config.yaml")
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
 def run_files(run_dir: Path) -> dict[str, Path]:
