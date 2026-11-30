@@ -34,13 +34,36 @@ def js_consistency(logits_clean: torch.Tensor, logits_aug: torch.Tensor) -> torc
     js = 0.5 * (kl_pm + kl_qm).mean()
     return js.clamp_min(0.0)           # clamping m only lowers the KL terms, so JS <= ln 2 holds; this removes -1e-9 noise
 
+def gate_balance_loss(gates: torch.Tensor) -> torch.Tensor:
+    """Batch-marginal KL(mean_gate || Uniform) >= 0; 0 when batch-mean gates are uniform, ln(S) if collapsed."""
+    g_mean = gates.float().mean(dim=0).clamp_min(1e-8)
+    return (math.log(g_mean.numel()) + (g_mean * torch.log(g_mean)).sum()).clamp_min(0.0)
 
-def total_loss(logits_clean, logits_aug, y, lam: float) -> tuple[torch.Tensor, dict]:
-    """-> (loss, {"ce": float, "js": float}). With lam == 0 it must equal ce_two_view exactly (B1)."""
+def total_loss(
+    logits_clean,
+    logits_aug,
+    y,
+    lam: float,
+    gates: torch.Tensor | None = None,
+    gate_balance_weight: float = 0.0,
+    ) -> tuple[torch.Tensor, dict]:
+    """
+    Loss = CE + lambda * JS + beta * BL 
+    -> (loss, {"ce": float, "js": float, "gate_bal": float}). 
+    With lam == 0 and gate_balance_weight == 0 it must equal ce_two_view exactly (B1).
+    """
     ce = ce_two_view(logits_clean, logits_aug, y)
     if lam == 0:
         with torch.no_grad():
             js = js_consistency(logits_clean, logits_aug)        # logged for B1, not trained on
         return ce, {"ce": float(ce.detach()), "js": float(js)}
-    js = js_consistency(logits_clean, logits_aug)
-    return ce + float(lam) * js, {"ce": float(ce.detach()), "js": float(js.detach())}
+    else:
+        js = js_consistency(logits_clean, logits_aug)
+        loss = ce + float(lam) * js 
+
+    bal_val = 0.0
+    if gates is not None and float(gate_balance_weight) > 0.0:
+        bal = gate_balance_loss(gates)
+        loss = loss + float(gate_balance_weight) * bal
+        bal_val = float(bal.detach())
+    return loss, {"ce": float(ce.detach()), "js": float(js.detach()), "gate_bal": bal_val}

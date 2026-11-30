@@ -143,6 +143,10 @@ class GatedFusion(nn.Module):
             nn.GELU(),
             nn.Linear(self.hidden, self.num_scales),
         )
+        # Init param around 1/3 when start 
+        out_proj = self.gate_mlp[-1]
+        nn.init.normal_(out_proj.weight, mean=0.0, std=1e-3)
+        nn.init.zeros_(out_proj.bias)
 
     def forward(self, h: torch.Tensor) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         flat_h = h.reshape(h.size(0), -1)  # [B, 3*d]
@@ -158,7 +162,7 @@ class GatedFusion(nn.Module):
             u = flat_h  # [B, 3*d]
 
         scores = self.gate_mlp(u)  # [B, 3]
-        gates = F.softmax(scores.float(), dim=-1).to(h.dtype)  # [B, 3], simplex
-        aux["gates"] = gates
-        z = (gates.unsqueeze(-1) * h).sum(dim=1)  # [B, d]
+        gates_f = F.softmax(scores.float(), dim=-1)  # [B, 3], simplex
+        aux["gates"] = gates_f
+        z = (gates_f.unsqueeze(-1) * h.float()).sum(dim=1).to(h.dtype)  # [B, d]
         return z, aux

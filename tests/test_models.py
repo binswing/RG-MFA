@@ -2,9 +2,14 @@
 import pytest
 import torch
 
+from pathlib import Path
 from rgmfa.engine.trainer import HEAD_PREFIXES, param_groups
 from rgmfa.models import FUSIONS, build_model
-from rgmfa.models.fusion import cross_layer_agreement
+from rgmfa.models.fusion import cross_layer_agreement, GatedFusion
+from rgmfa.utils.config import load_config
+from rgmfa.losses import gate_balance_loss, total_loss
+
+_REPO = Path(__file__).resolve().parents[1]
 
 
 def _model(fusion):
@@ -58,3 +63,127 @@ def test_agreement_leave_one_out():
     assert torch.allclose(cross_layer_agreement(ortho), torch.zeros(1, 3), atol=1e-5)
     # the plan's mean-including-self variant is biased: orthogonal scales still "agree" (~0.577)
     assert (cross_layer_agreement(ortho, leave_one_out=False) > 0.5).all()
+
+
+@pytest.mark.parametrize(
+    ("cfg_name", "expected_params"),
+    [
+        ("A0_layer4_proj.yaml", 11_248_237),
+        ("A1_uniform.yaml", 11_298_157),
+        ("A1c_concat.yaml", 11_309_677),
+        ("A2_gate.yaml", 11_347_824),
+        ("P_rgmfa.yaml", 11_348_208),
+    ],
+)
+def test_experiment_configs_build_and_match_param_counts(cfg_name, expected_params):
+    cfg = load_config(str(_REPO / "configs" / "experiments" / cfg_name))
+    model_cfg = {**cfg["model"], "weights": None}
+    m = build_model(model_cfg, cfg["data"]["num_classes"])
+    assert sum(p.numel() for p in m.parameters()) == expected_params
+    groups = param_groups(m, cfg["train"]["lr_backbone"], cfg["train"]["lr_head"])
+    assert len(groups) == 2
+
+
+@pytest.mark.parametrize("fusion", ["uniform", "gate", "agreement_gate"])
+def test_two_view_js_and_balance_forward_backward_finite_under_autocast(fusion):
+    torch.manual_seed(0)
+    m = build_model(
+        {"fusion": fusion, "weights": None, "latent_dim": 128, "gate_hidden": 128}, 45
+    ).train()
+    x_clean = torch.randn(2, 3, 224, 224)
+    x_aug = torch.randn(2, 3, 224, 224)
+    y = torch.randint(0, 45, (2,))
+
+    for lam in (4.0, 12.0):
+        m.zero_grad(set_to_none=True)
+        with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+            out = m(torch.cat([x_clean, x_aug], dim=0))
+        lc, la = out["logits"].split(2)
+        loss, parts = total_loss(
+            lc, la, y, lam=lam, gates=out["gates"], gate_balance_weight=0.5
+        )
+        assert torch.isfinite(loss)
+        assert torch.isfinite(out["logits"]).all()
+        assert parts["ce"] >= 0.0 and parts["js"] >= 0.0 and parts["gate_bal"] >= 0.0
+        loss.backward()
+        for name, p in m.named_parameters():
+            if p.requires_grad:
+                assert p.grad is not None, f"missing grad on {name}"
+                assert torch.isfinite(p.grad).all(), f"non-finite grad on {name}"
+        if out["gates"] is not None:
+            g = out["gates"]
+            assert g.dtype == torch.float32
+            assert torch.isfinite(g).all()
+            assert torch.allclose(g.sum(dim=-1), torch.ones(len(g)), atol=1e-5)
+            assert (g >= 0.0).all()
+        if out["agreement"] is not None:
+            a = out["agreement"].float()
+            assert torch.isfinite(a).all()
+            assert (a >= -1.001).all() and (a <= 1.001).all()
+
+
+@pytest.mark.parametrize("leave_one_out", [True, False])
+def test_agreement_numerical_stability_edge_cases(leave_one_out):
+    torch.manual_seed(0)
+    cases = [
+        torch.zeros(4, 3, 128),
+        torch.full((4, 3, 128), 1e-6),
+        torch.randn(4, 3, 128) * 1e4,
+        (torch.randn(4, 3, 128) * 50.0).half(),
+    ]
+    for h in cases:
+        a = cross_layer_agreement(h, leave_one_out=leave_one_out)
+        assert a.shape == (4, 3)
+        assert torch.isfinite(a).all()
+        assert (a.float() >= -1.001).all() and (a.float() <= 1.001).all()
+
+
+@pytest.mark.parametrize("use_agreement", [False, True])
+def test_gated_fusion_near_uniform_init_and_extreme_inputs(use_agreement):
+    torch.manual_seed(0)
+    gf = GatedFusion(d=128, hidden=128, use_agreement=use_agreement).eval()
+
+    _, aux_init = gf(torch.randn(16, 3, 128))
+    g0 = aux_init["gates"]
+    assert g0.dtype == torch.float32
+    assert torch.allclose(g0.mean(dim=0), torch.full((3,), 1.0 / 3.0), atol=0.02)
+
+    z_ext, aux_ext = gf(torch.randn(4, 3, 128) * 1e3)
+    g_ext = aux_ext["gates"]
+    assert torch.isfinite(z_ext).all() and torch.isfinite(g_ext).all()
+    assert torch.allclose(g_ext.sum(dim=-1), torch.ones(4), atol=1e-5)
+    assert (g_ext >= 0.0).all()
+
+
+def test_gated_fusion_with_balance_loss_resists_collapse():
+    torch.manual_seed(42)
+    gf = GatedFusion(d=128, hidden=128, use_agreement=True).train()
+    head = torch.nn.Linear(128, 45)
+    opt = torch.optim.AdamW(
+        list(gf.parameters()) + list(head.parameters()), lr=5e-4, weight_decay=1e-4
+    )
+    y = torch.randint(0, 45, (16,))
+    signal = torch.randn(45, 128)
+
+    for _ in range(60):
+        h_sim = torch.stack(
+            [
+                torch.randn(16, 128),
+                torch.randn(16, 128),
+                signal[y] + 0.1 * torch.randn(16, 128),
+            ],
+            dim=1,
+        )
+        z, aux = gf(h_sim)
+        loss = torch.nn.functional.cross_entropy(head(z), y) + 0.5 * gate_balance_loss(
+            aux["gates"]
+        )
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+    g = aux["gates"].detach()
+    entropy = float(-(g * torch.log(g.clamp_min(1e-12))).sum(dim=-1).mean())
+    assert torch.isfinite(g).all()
+    assert g.mean(dim=0).min().item() >= 0.05
+    assert entropy >= 0.35

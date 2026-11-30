@@ -209,6 +209,7 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
     cuda = device.type == "cuda"
     amp = bool(t.get("amp", True)) and cuda
     two_view, lam = bool(t.get("two_view")), float(t.get("consistency_lambda", 0.0))
+    gate_bal_w = float(t.get("gate_balance_weight", 0.0))
     accum = max(1, int(t.get("grad_accum", 1)))
     epochs = int(t["epochs"])
 
@@ -294,10 +295,12 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
             if two_view:
                 x = torch.cat([x, batch["image_aug"].to(device, non_blocking=True)])
             with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=amp):
-                logits = model(x)["logits"]
+                out = model(x)
+                logits = out["logits"]
+                gates = out.get("gates")
             if two_view:
                 logits_clean, logits_aug = logits.split(len(y))
-                loss, parts = total_loss(logits_clean, logits_aug, y, lam)
+                loss, parts = total_loss(logits_clean, logits_aug, y, lam, gates=gates, gate_balance_weight=gate_bal_w)
             else:
                 logits_clean = logits
                 loss = F.cross_entropy(logits.float(), y)
