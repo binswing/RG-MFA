@@ -115,26 +115,28 @@ else:
 ```
 
 ```python
-# cell 5: the current task. Now: the test suite (about 3 minutes), then the lambda grid on B2 with seed 42
-# (lambda = 4, 1, 12; protocol §4) as one background job. Each run is stored on Hugging Face under molab/ as soon
-# as it is evaluated. Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell
-# again: the stored runs are skipped. When it has ended, download the notebook as 01_lambda_grid.ipynb.
-TRAIN = (f"{PY} scripts/run_matrix.py --configs B2 --seeds 42 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/ "
+# cell 5: the current task. Now: the test suite (about 3 minutes), then one background job with seed 42: the lambda
+# grid on B2 (lambda = 4, 1, 12; protocol §4), then B0 and B1, which do not depend on lambda (decisions.md 2026-11-30:
+# every run compared in the paper is trained on molab). Each run is stored on Hugging Face under molab/ as soon as it
+# is evaluated. Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell again:
+# the stored runs are skipped. When it has ended, download the notebook as 01_seed42_lambda_b0_b1.ipynb.
+TRAIN = (f"{PY} scripts/run_matrix.py --seeds 42 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/ "
          f"--set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
-JOB = "; ".join([TRAIN,
-                 f"{TRAIN} train.consistency_lambda=1.0 --variant lam1",
-                 f"{TRAIN} train.consistency_lambda=12.0 --variant lam12"])
+JOB = "; ".join([f"{TRAIN} --configs B2",
+                 f"{TRAIN} train.consistency_lambda=1.0 --configs B2 --variant lam1",
+                 f"{TRAIN} train.consistency_lambda=12.0 --configs B2 --variant lam12",
+                 f"{TRAIN} --configs B0 B1"])
 if not DATA_OK:
     print("not run: cell 4 failed")
 elif sh(f"{PY} -m pytest -q", cwd=REPO) == 0:
-    sh(f"{PY} scripts/molab/job.py start --name lamgrid --dir {JOBS} -- bash -c {shlex.quote(JOB)}", cwd=REPO)
+    sh(f"{PY} scripts/molab/job.py start --name seed42 --dir {JOBS} -- bash -c {shlex.quote(JOB)}", cwd=REPO)
 ```
 
 ```python
 # cell 6: look at the background job. Run it whenever you want to see how far it is.
 INSTALLED  # makes marimo run cell 3 first
-sh(f"{PY} scripts/molab/job.py status --name lamgrid --dir {JOBS} --lines 3", cwd=REPO)
-sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/lamgrid.log | tail -40", cwd=REPO)
+sh(f"{PY} scripts/molab/job.py status --name seed42 --dir {JOBS} --lines 3", cwd=REPO)
+sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/seed42.log | tail -40", cwd=REPO)
 ```
 
 ### How marimo runs these cells
@@ -160,7 +162,7 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/lamgrid.log | tail
 
 | File | Task |
 | --- | --- |
-| `01_lambda_grid.ipynb` | first session: checks, test suite, B2 seed 42 with lambda 4, 1 and 12 |
+| `01_seed42_lambda_b0_b1.ipynb` | first session: checks, test suite; seed 42: B2 with lambda 4, 1 and 12, then B0 and B1 |
 
 ## When something fails
 

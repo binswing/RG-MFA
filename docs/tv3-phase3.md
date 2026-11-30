@@ -160,9 +160,12 @@ Both are in `DL-261/rgmfa-runs` (uploaded 30/11, hashes checked there).
 ## Next
 
 - Phase 3 acceptance: B0, B1, B2 and P have val results.
-- Training moves to molab (`scripts/molab/README.md`; 96 GB Blackwell GPU). Its first task is the λ grid on B2 seed 42
-  (λ = 4, 1, 12), stored under `molab/` in `DL-261/rgmfa-runs`. The molab λ = 4 run against this laptop's B2_seed42 shows
-  how much the platform alone moves the numbers.
-- Open decision: should every run compared in the paper come from one platform (molab)? If so, B1, B2 and P seed 42
-  are re-run there and the laptop runs stay as pilots.
+- Training moves to molab (`scripts/molab/README.md`; 96 GB Blackwell GPU). **Every run compared in the paper is
+  trained there** (decisions.md 2026-11-30); the laptop runs above stay as pilots.
+- First molab job, seed 42, stored under `molab/` in `DL-261/rgmfa-runs`: the λ grid on B2 (λ = 4, 1, 12), then B0 and
+  B1, which do not depend on λ. The molab λ = 4 run against this laptop's B2_seed42 shows how much the platform alone
+  moves the numbers.
+- Then A1, A2 and P with the chosen λ, and seeds 123 and 2026. If λ ≠ 4, P seed 42 is trained again at that λ anyway.
+- To settle when the first molab runs return: how they replace the laptop pilots under `runs/<run>/` and in
+  `experiments/index.csv` (the run IDs are the same).
 - Phase 4 (plan): A0/A1/A2 ablation runs, seeds 123 and 2026, freeze.
