@@ -4,7 +4,8 @@
 - **Plan, phase 3 (Giai đoạn 3), TV3:** train B1, B2 and P with one seed and fix gradient, loss, checkpoint and VRAM
   problems. Deliverables: pilot checkpoints and training logs. Phase 3 acceptance: validation results for B0, B1, B2
   and P; A1 and A2 ready for ablation (TV1).
-- All runs use master `4b84401` (clean tree), suite v2 and `train_seen.yaml` v3. Their `meta.json` records both config hashes.
+- All runs use the code of master `4b84401` (B2 trained at `94438bc`, which adds no code), with clean trees, suite v2 and
+  `train_seen.yaml` v3. Their `meta.json` records both config hashes.
 
 ## P gate pilot (3 epochs): the gate collapses to layer4 immediately
 
@@ -52,9 +53,72 @@ and whether the gate shifts between clean and corrupted conditions (the per-cond
 
 ## B1 and B2 (seed 42)
 
-In progress: `run_matrix.py --configs B1 B2 --seeds 42 --set data.num_workers=2` (train, then val evaluation) started at `4b84401`, about 2.3 h per run on the RTX 2050. Results are added here when both runs finish.
+`run_matrix.py --configs B1 B2 --seeds 42 --set data.num_workers=2` (train, then val evaluation), suite v2, `train_seen.yaml` v3,
+25 epochs, batch 32, AMP, RTX 2050. B1 trained at `4b84401` and B2 at `94438bc`, which adds only this note and the P pilot's
+run files to `4b84401` (no code change). Both were evaluated at `94438bc` with a clean tree (`code_dirty: false`).
+
+**Training health:** no gradient, loss, checkpoint or VRAM problems.
+- No NaN, warnings or restarts in either log.
+- Peak GPU memory 0.93 GiB of 4 GiB; about 355 train img/s; 262 s per epoch.
+- GPU-hours: B1 1.81, B2 1.83.
+- Both checkpoints load and score in `scripts/evaluate.py` (`checkpoint_inference: true`).
+- B2's logged loss is CE + 4.0 × JS (0.0132 + 4 × 0.0026 = 0.0236 at the last epoch). B1 logs the JS term without training on it.
+- The best epoch is the last one (25 of 25) for both; `best_epoch` in `meta.json` counts from 0, so it reads 24.
+  Selection was still rising slowly as the cosine schedule reached zero.
+
+Val results (`runs/<run>/eval_val.json`; seed 42; B0 is the suite-v2 re-score):
+
+| Run | Clean acc | Clean macro-F1 | Seen acc (9 conditions) | Selection |
+| --- | --- | --- | --- | --- |
+| B0 | 96.16 | 96.07 | 74.76 | 85.46 |
+| B1 | 96.36 | 96.28 | 94.92 | 95.64 |
+| B2 (λ = 4) | 96.01 | 95.93 | 94.93 | 95.47 |
+
+Per condition (accuracy %, L1 / L2 / L3):
+
+| Run | Gaussian noise | Gaussian blur | JPEG |
+| --- | --- | --- | --- |
+| B0 | 91.95 / 74.44 / 55.50 | 91.68 / 77.43 / 57.18 | 90.88 / 76.19 / 57.59 |
+| B1 | 96.22 / 96.12 / 95.71 | 95.84 / 95.22 / 93.54 | 95.51 / 94.57 / 91.57 |
+| B2 | 95.92 / 95.78 / 95.65 | 95.58 / 95.16 / 93.73 | 95.46 / 94.58 / 92.53 |
+
+**Findings** (one seed, so none of them is a result yet):
+1. **Training on seen corruptions closes most of the gap on seen conditions.**
+   - B1 is 20.2 pp above B0 on seen conditions and 0.2 pp above it on clean images.
+   - B1's seen accuracy is only 1.4 pp below its clean accuracy, against 21.4 pp for B0.
+2. **B2 at λ = 4 does not beat B1 on val at seed 42.**
+   - On seen conditions they are tied (paired over the 56,664 seen predictions: B2 is right where B1 is wrong 746 times,
+     and the reverse 740 times).
+   - On clean images B2 is 0.35 pp lower (57 vs 79 discordant images).
+   - The one visible gain is JPEG L3: +0.96 pp (161 vs 100).
+   - The JS term does what it is meant to: the clean-to-corrupted divergence at the last epoch is 0.0026 for B2 against
+     0.0046 for B1. It just doesn't change accuracy here.
+3. **Consequence for Phase 4.**
+   - Seen val is close to its ceiling for every model trained on seen corruptions, so differences between B1, B2, the λ
+     grid and P on the selection score will be small, possibly within seed noise.
+   - The λ grid (1, 12) should be read with that in mind: a tie on selection is a likely outcome.
+   - Seen val cannot show the main hypothesis (P vs B2 on unseen families). It only appears on the test split after the
+     freeze (protocol).
+4. **Training-time val and `evaluate.py` differ by at most 2 predictions.** For B2 the seen predictions differ in 2 of
+   56,664; for the P pilot the clean predictions differ in 1 of 6,296. This is GPU numeric nondeterminism on near-ties;
+   it did not change the selected epoch. The reported numbers are always the evaluator's (`eval_val.json`).
+
+Checkpoints and paired predictions (not in git; uploaded to `DL-261/rgmfa-runs` on 30/11, hashes checked there):
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+| --- | --- | --- |
+| B1_seed42 | `fad34da9ba1e423f50e16dd2458eb85293e1f4b509693347b4187b4b01d9f63c` | `e2731aa47feba3c65760c40986fe087378b5b848df847b157af4282ba9e74c8e` |
+| B2_seed42 | `2df6d425168748865b9b152e4bbd6389b385f2d038dc22236bf0ef53347b006e` | `6429e75df6160399d840bb8356c18ebc27711c8432f23477a37019aa46b62307` |
 
 ## Next
 
+- Phase 3 acceptance: B0, B1 and B2 have val results. P is missing.
 - P full run (25 epochs): after TV1's decision, so the pilot checkpoint reflects the method that will be frozen.
+- TV1's proposed fix (uniform gate initialisation plus a 0.05 gate floor) should be checked with the 3-epoch pilot.
+  - The gate already starts near uniform (mean [0.31, 0.34, 0.35] on 64 val images at initialisation), so the
+    initialisation alone changes little.
+  - A floor makes entropy and "max gate > 0.9" pass by construction. Measure instead:
+    - the gate mass above the floor;
+    - how much the gate varies per image;
+    - the clean-to-corrupted shift.
 - Phase 4 (plan): λ grid on B2 (1, 12), A0/A1/A2 ablation runs, freeze.
