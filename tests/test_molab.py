@@ -2,6 +2,7 @@
 background jobs, storing runs (with a fake Hugging Face API) and the run matrix's --variant / --hf-repo."""
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import time
@@ -9,7 +10,9 @@ import types
 from pathlib import Path
 
 import pytest
+import yaml
 
+from rgmfa.utils.config import config_changes
 from scripts import hf_runs, run_matrix
 from scripts.molab import check_env, install
 
@@ -134,6 +137,7 @@ class FakeHub:
     def __init__(self, files=("B2_seed42/best.pt", "molab/B0_seed42/best.pt", "molab/B0_seed42/log.csv"),
                  fail_commits=0):
         self.files, self.commits, self.fail_commits = list(files), [], fail_commits
+        self.sources = {}                                          # path in the repo -> local file, for downloads
 
     def whoami(self):
         return {"name": "tester"}
@@ -150,6 +154,18 @@ class FakeHub:
             raise ConnectionError("network down")
         self.commits.append((commit_message, sorted(op.path_in_repo for op in operations)))
         self.files += [op.path_in_repo for op in operations]
+        self.sources.update({op.path_in_repo: op.path_or_fileobj for op in operations})
+
+    def hf_hub_download(self, repo_id, filename):
+        if filename not in self.sources:
+            raise FileNotFoundError(filename)                      # the real API raises EntryNotFoundError
+        return self.sources[filename]
+
+    def store(self, run: Path, prefix="molab/"):
+        """A run that some earlier job stored."""
+        for file in run.iterdir():
+            self.files.append(f"{prefix}{run.name}/{file.name}")
+            self.sources[f"{prefix}{run.name}/{file.name}"] = str(file)
 
 
 @pytest.fixture
@@ -161,11 +177,15 @@ def fake_hub_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "huggingface_hub", module)
 
 
-def finished_run(root: Path, name: str) -> Path:
+def finished_run(root: Path, name: str, *overrides: str) -> Path:
+    """A trained and evaluated run; its config.yaml is the one train.py writes for `name` with `overrides`."""
     run = root / name
     run.mkdir(parents=True)
     for file in ("best.pt", "last.pt", "eval_val.json", "log.csv", "meta.json", "predictions_val.npz"):
         (run / file).write_bytes(b"x")
+    model, seed = name.split("_")[0], int(name.rsplit("seed", 1)[1])
+    cfg = {**run_matrix.run_config(run_matrix.experiment_configs()[model], list(overrides), seed), "run_id": name}
+    (run / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return run
 
 
@@ -182,7 +202,7 @@ def test_push_stores_everything_but_last_pt_in_one_commit_and_never_overwrites(t
     (message, paths), = hub.commits
     assert message == "molab/B2_seed42"
     assert paths == sorted(f"molab/B2_seed42/{f}" for f in
-                           ("best.pt", "eval_val.json", "log.csv", "meta.json", "predictions_val.npz"))
+                           ("best.pt", "config.yaml", "eval_val.json", "log.csv", "meta.json", "predictions_val.npz"))
     with pytest.raises(hf_runs.RunExists):
         hf_runs.push(hub, run, "r", "molab/")
     with pytest.raises(hf_runs.RunExists):                        # the laptop's run is never overwritten
@@ -197,6 +217,15 @@ def test_push_retries_a_network_error(tmp_path, fake_hub_module, monkeypatch):
     hub = FakeHub(fail_commits=2)
     hf_runs.push(hub, finished_run(tmp_path, "B1_seed42"), "r", "molab/")
     assert len(hub.commits) == 1
+
+
+def test_stored_config_is_read_back_and_a_missing_file_is_not_retried(tmp_path, fake_hub_module, monkeypatch):
+    hub = FakeHub()
+    hub.store(finished_run(tmp_path, "B2_seed42", "train.consistency_lambda=4.0"))
+    assert hf_runs.stored_config(hub, "B2_seed42", "r", "molab/")["train"]["consistency_lambda"] == 4.0
+    monkeypatch.setattr(hf_runs.time, "sleep", lambda s: pytest.fail("a missing file is not a network error"))
+    with pytest.raises(FileNotFoundError):
+        hf_runs.stored_config(hub, "B0_seed42", "r", "molab/")   # stored without a config.yaml
 
 
 # ---------------------------------------------------------------- run_matrix.py
@@ -233,7 +262,8 @@ def test_variant_names_the_run_and_reaches_train_py(monkeypatch, capsys, tmp_pat
 
 
 def test_hf_repo_skips_stored_runs_and_pushes_each_new_one(monkeypatch, capsys, tmp_path, fake_hub_module):
-    hub = FakeHub()
+    hub = FakeHub(files=())
+    hub.store(finished_run(tmp_path / "earlier", "B0_seed42", "data.root=/tmp/old-session", "data.num_workers=16"))
     monkeypatch.setattr(hf_runs, "api", lambda: hub)
     monkeypatch.setitem(sys.modules, "hf_runs", hf_runs)           # run_matrix imports it from scripts/
     finished_run(tmp_path, "B1_seed42")                           # trained before, upload failed: pushed now
@@ -274,6 +304,40 @@ def test_a_failed_run_is_neither_evaluated_nor_stored_and_the_next_run_goes_on(m
     assert "[fail] B0_seed42: train.py ended with exit code 1; going on with the next run" in out
     assert [message for message, _ in hub.commits] == ["molab/B1_seed42"]
     assert "FAILED runs ['B0_seed42']" in code
+
+
+def test_a_run_trained_with_another_config_is_neither_skipped_nor_stored(monkeypatch, capsys, tmp_path,
+                                                                        fake_hub_module):
+    """molab, 30/11: job 02 ran after a failed pull, and its B2_seed42 was job 01's lambda = 4 run (lambda = 1 now)."""
+    hub = FakeHub(files=())
+    hub.store(finished_run(tmp_path / "earlier", "A1_seed42", "train.consistency_lambda=4.0"))
+    hub.store(finished_run(tmp_path / "earlier", "A2_seed42"))
+    monkeypatch.setattr(hf_runs, "api", lambda: hub)
+    monkeypatch.setitem(sys.modules, "hf_runs", hf_runs)
+    runs = tmp_path / "runs"
+    finished_run(runs, "B2_seed42", "train.consistency_lambda=4.0")
+    finished_run(runs, "B1_seed42", "data.root=/elsewhere", "data.num_workers=16", "eval.batch_size=512")
+
+    calls, out, code = matrix(monkeypatch, capsys, "--configs", "B1", "B2", "A1", "A2", "P", "--seeds", "42",
+                              "--runs-dir", runs, "--hf-repo", "r", "--hf-prefix", "molab/",
+                              on_train=lambda command: finished_run(runs, "P_seed42"))
+    assert [Path(c[1]).name for c in calls] == ["train.py", "evaluate.py"]           # only P is trained
+    assert calls[0][calls[0].index("--config") + 1].endswith("P_rgmfa.yaml")
+    assert f"[fail] {runs / 'B2_seed42'}: trained with another config (train.consistency_lambda: 4.0 -> 1.0)" in out
+    assert ("[fail] A1_seed42: r/molab/A1_seed42/ was trained with another config "
+            "(train.consistency_lambda: 4.0 -> 1.0)") in out
+    assert "[skip] A2_seed42: stored in r/molab/A2_seed42/" in out
+    assert [message for message, _ in hub.commits] == ["molab/B1_seed42", "molab/P_seed42"]  # machine keys may differ
+    assert "FAILED runs ['B2_seed42', 'A1_seed42']" in code
+
+
+def test_config_changes_lists_every_difference_but_the_ignored_keys():
+    old = {"train": {"consistency_lambda": 4.0, "epochs": 25, "resume": True}, "data": {"root": "/a"}, "seed": 42}
+    new = {"train": {"consistency_lambda": 1.0, "epochs": 25, "amp": True}, "data": {"root": "/b"}, "seed": 42.0}
+    assert config_changes(old, new, [("data", "root")]) == [
+        "train.amp: (unset) -> True", "train.consistency_lambda: 4.0 -> 1.0", "train.resume: True -> (unset)"]
+    assert config_changes(old, json.loads(json.dumps(old))) == []
+    assert config_changes({"model": {"a": 1}}, {"model": 1}) == ["model: {'a': 1} -> 1"]
 
 
 def test_hf_repo_refuses_a_runs_dir_inside_the_repo(monkeypatch, capsys, fake_hub_module):

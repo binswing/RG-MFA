@@ -1,4 +1,4 @@
-"""Run configs x seeds (train + val eval); skips runs whose best.pt and eval_val.json exist.
+"""Run configs x seeds (train + val eval); skips the runs that are already trained with the same config.
 
 Each run is `scripts/train.py` (resumes from last.pt when interrupted) followed by
 `scripts/evaluate.py --checkpoint best.pt --split val`, in separate processes. Configs are named by
@@ -6,10 +6,16 @@ their `name:` field (B0, B1, B2, A0, A1, A1c, A2, P, X). --variant names runs ou
 (train.py), e.g. the lambda grid. A run that fails does not stop the matrix: the next run starts, and
 the exit code is 1 at the end, with the failed runs listed.
 
+A run is skipped only when it was trained with the config it would get now (its config.yaml against the
+config file plus --set; the machine settings data.root, data.num_workers, eval.batch_size and train.resume
+may differ). A finished run with another config is a failed run: it is neither skipped nor stored, and the
+[fail] line names the settings that differ. So a run trained before a config change can never pass for the
+new one (molab, 30/11: job 02 stored a lambda = 4 run as the lambda = 1 B2_seed42).
+
 With --hf-repo (molab, scripts/molab/README.md) every run is stored in that Hugging Face repo under
-<--hf-prefix><run>/ as soon as it is evaluated (scripts/hf_runs.py), and a run already stored there is
-skipped, so the matrix carries on in a new session. A failed upload does not stop the matrix either;
-starting the matrix again in the same session uploads the run. --hf-repo needs a --runs-dir outside the
+<--hf-prefix><run>/ as soon as it is evaluated (scripts/hf_runs.py), and a run already stored there with
+the same config is skipped, so the matrix carries on in a new session. A failed upload does not stop the
+matrix either; starting the matrix again in the same session uploads the run. --hf-repo needs a --runs-dir outside the
 repo: the repo's runs/ holds the committed small files of the laptop runs, so train.py would refuse
 those folders, and only runs trained on this machine may be stored.
 
@@ -21,6 +27,7 @@ Owner: TV3.  Usage:
         --hf-repo DL-261/rgmfa-runs --hf-prefix molab/
 """
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -30,7 +37,14 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(REPO))
+from rgmfa.engine.trainer import RESUME_FREE_KEYS
+from rgmfa.utils.config import config_changes, load_config
+
 VARIANT = re.compile(r"[a-z][a-z0-9.]*")       # as scripts/train.py
+# Settings a finished run may differ in: the machine ones (a resumed run may change them too) and run_id, which
+# names the folder (a run renamed on Hugging Face keeps its old run_id inside).
+MACHINE_KEYS = (*RESUME_FREE_KEYS, ("run_id",), ("device",))
 
 
 def experiment_configs() -> dict[str, Path]:
@@ -45,6 +59,20 @@ def experiment_configs() -> dict[str, Path]:
 
 def run_name(name: str, seed: int, variant: str | None) -> str:
     return f"{name}_{variant}_seed{seed}" if variant else f"{name}_seed{seed}"
+
+
+def run_config(path: Path, overrides: list[str], seed: int) -> dict:
+    """The config.yaml that train.py would write for this run (rgmfa.engine.trainer.train)."""
+    cfg = load_config(path, overrides)
+    cfg["seed"] = int(seed)
+    return json.loads(json.dumps(cfg, default=str))
+
+
+def changed(trained: dict | None, now: dict) -> str:
+    """'' when a trained run's config is the one it would get now, else the settings that differ."""
+    if not isinstance(trained, dict):
+        return "no config.yaml"
+    return "; ".join(config_changes(trained, now, MACHINE_KEYS))
 
 
 def main() -> None:
@@ -84,10 +112,31 @@ def main() -> None:
         for seed in a.seeds:
             run = Path(a.runs_dir) / run_name(name, seed, a.variant)
             where = f"{a.hf_repo}/{a.hf_prefix}{run.name}/"
+            try:
+                now = run_config(known[name], a.set, seed)
+            except (ValueError, KeyError, OSError) as err:
+                p.error(f"{name}: {err}")
             if run.name in stored:
-                print(f"[skip] {run.name}: stored in {where}", flush=True)
+                try:
+                    diff = changed(hf_runs.stored_config(client, run.name, a.hf_repo, a.hf_prefix), now)
+                except Exception as err:  # noqa: BLE001 - e.g. the network; the next runs go on
+                    diff = f"its config.yaml could not be read: {type(err).__name__}: {err}"
+                if diff:
+                    failed.append(run.name)
+                    print(f"[fail] {run.name}: {where} was trained with another config ({diff}); it is not "
+                          f"trained again. Rename it there to a variant ({name}_<variant>_seed{seed}) first",
+                          flush=True)
+                else:
+                    print(f"[skip] {run.name}: stored in {where}", flush=True)
                 continue
             if (run / "best.pt").is_file() and (run / "eval_val.json").is_file():
+                config = run / "config.yaml"
+                diff = changed(yaml.safe_load(config.read_text(encoding="utf-8")) if config.is_file() else None, now)
+                if diff:
+                    failed.append(run.name)
+                    print(f"[fail] {run}: trained with another config ({diff}); it is neither trained again "
+                          "nor stored. Move the folder away, or train into another --runs-dir", flush=True)
+                    continue
                 print(f"[skip] {run}: trained and evaluated", flush=True)
             else:
                 commands = [

@@ -60,3 +60,29 @@ def load_config(path: str, overrides: list[str] | None = None) -> dict:
     for item in overrides or []:
         apply_override(cfg, item)
     return cfg
+
+
+_UNSET = object()
+
+
+def config_changes(old: dict, new: dict, ignore=()) -> list[str]:
+    """"section.key: old -> new" for every setting that differs between two resolved configs, sorted by key.
+
+    A key missing on one side shows as "(unset)". `ignore` holds key paths as tuples, e.g. ("data", "root"),
+    and leaves out everything below them."""
+    ignore, out = {tuple(path) for path in ignore}, []
+
+    def show(value):
+        return "(unset)" if value is _UNSET else repr(value)
+
+    def walk(a, b, path):
+        if path in ignore:
+            return
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in sorted(set(a) | set(b), key=str):
+                walk(a.get(key, _UNSET), b.get(key, _UNSET), (*path, key))
+        elif a is _UNSET or b is _UNSET or a != b:
+            out.append(f"{'.'.join(map(str, path))}: {show(a)} -> {show(b)}")
+
+    walk(old, new, ())
+    return out

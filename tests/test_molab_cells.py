@@ -93,8 +93,9 @@ def test_first_run_clones_then_runs_every_step_in_order(world, capsys):
     commands = [cmd for cmd, _ in world.commands]
     assert commands[0].startswith("git clone https://x-access-token:") and commands[0].endswith(CLONE_DIR)
     assert all(cwd == CLONE_DIR for _, cwd in world.commands[1:])
-    assert commands.count("git pull") == 1
-    steps = ["install.py", "download_data.py", "verify_data.py", "check_env.py", "-m pytest", "job.py start"]
+    assert commands.count("git fetch origin && git reset --hard origin/master") == 1    # a pull cannot fail on a
+    steps = ["install.py", "download_data.py", "verify_data.py", "check_env.py",        # leftover file (30/11)
+             "git rev-parse HEAD", "-m pytest", "job.py start"]
     assert [position(commands, s) for s in steps] == sorted(position(commands, s) for s in steps)
     start = commands[position(commands, "job.py start")]
     assert "--hf-repo DL-261/rgmfa-runs --hf-prefix molab/" in start and "--configs" in start
@@ -109,7 +110,8 @@ def test_first_run_clones_then_runs_every_step_in_order(world, capsys):
     assert "***" in out and "GitHub accepts the token: 200" in out
 
 
-@pytest.mark.parametrize("failing", ["install.py", "download_data.py", "verify_data.py", "check_env.py", "-m pytest"])
+@pytest.mark.parametrize("failing", ["install.py", "download_data.py", "verify_data.py", "check_env.py",
+                                     "git rev-parse HEAD", "-m pytest"])   # rev-parse: the clone is not at master
 def test_a_failed_step_stops_the_training(world, capsys, failing):
     world.failing = failing
     world.app.run()
