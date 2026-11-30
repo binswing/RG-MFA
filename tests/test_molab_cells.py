@@ -98,6 +98,9 @@ def test_first_run_clones_then_runs_every_step_in_order(world, capsys):
     assert [position(commands, s) for s in steps] == sorted(position(commands, s) for s in steps)
     start = commands[position(commands, "job.py start")]
     assert "--hf-repo DL-261/rgmfa-runs --hf-prefix molab/" in start and "--variant lam12" in start
+    runs_dirs = set(re.findall(r"--runs-dir (\S+)", start))            # not the clone's runs/ (molab, 30/11)
+    assert start.count("--runs-dir") == start.count("run_matrix.py") and len(runs_dirs) == 1
+    assert not runs_dirs.pop().startswith(CLONE_DIR)
     assert "job.py status" in " ".join(commands)
     for secret in SECRETS.values():                        # no secret reaches the output
         assert secret not in out

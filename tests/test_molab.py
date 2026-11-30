@@ -64,6 +64,14 @@ def test_check_env_knows_the_protocol_fingerprint():
     assert check_env.EXPECTED_FINGERPRINT in (REPO / "docs/protocol.md").read_text(encoding="utf-8")
 
 
+def test_check_env_ignores_a_placeholder_disk_size(monkeypatch):
+    usage = lambda free: (lambda path: types.SimpleNamespace(total=free, used=0, free=free))  # noqa: E731
+    monkeypatch.setattr(check_env.shutil, "disk_usage", usage(500 * 2**30))
+    assert check_env.free_disk_gib("/tmp") == 500
+    monkeypatch.setattr(check_env.shutil, "disk_usage", usage(8589934586 * 2**30))           # molab, 30/11
+    assert check_env.free_disk_gib("/tmp") is None
+
+
 # ---------------------------------------------------------------- job.py
 
 def job(*args):
@@ -194,12 +202,13 @@ def test_push_retries_a_network_error(tmp_path, fake_hub_module, monkeypatch):
 # ---------------------------------------------------------------- run_matrix.py
 
 def matrix(monkeypatch, capsys, *args, on_train=None):
+    """Run run_matrix.main() with train.py/evaluate.py faked; on_train(command) may return train.py's exit code."""
     calls = []
 
-    def fake_run(command, check):
+    def fake_run(command, check=False):
         calls.append(command)
-        if on_train and command[1].endswith("train.py"):
-            on_train(command)
+        code = on_train(command) if on_train and command[1].endswith("train.py") else 0
+        return subprocess.CompletedProcess(command, code if isinstance(code, int) else 0)
 
     monkeypatch.setattr(run_matrix.subprocess, "run", fake_run)
     monkeypatch.setattr(sys, "argv", ["run_matrix.py", *map(str, args)])
@@ -209,7 +218,8 @@ def matrix(monkeypatch, capsys, *args, on_train=None):
         code = 0
     except SystemExit as exit_:
         code = exit_.code
-    return calls, capsys.readouterr().out, code
+    captured = capsys.readouterr()
+    return calls, captured.out + captured.err, code                # argparse errors go to stderr
 
 
 def test_variant_names_the_run_and_reaches_train_py(monkeypatch, capsys, tmp_path):
@@ -243,6 +253,35 @@ def test_hf_repo_skips_stored_runs_and_pushes_each_new_one(monkeypatch, capsys, 
     _, out, code = matrix(monkeypatch, capsys, "--configs", "B0", "--seeds", "123", "--runs-dir", tmp_path,
                           "--hf-repo", "r", "--hf-prefix", "molab/")
     assert "UPLOAD FAILED" in out and code != 0
+
+
+def test_a_failed_run_is_neither_evaluated_nor_stored_and_the_next_run_goes_on(monkeypatch, capsys, tmp_path,
+                                                                               fake_hub_module):
+    hub = FakeHub(files=())
+    monkeypatch.setattr(hf_runs, "api", lambda: hub)
+    monkeypatch.setitem(sys.modules, "hf_runs", hf_runs)
+
+    def train(command):                                            # B0 fails, as on molab on 30/11; B1 trains
+        if command[command.index("--config") + 1].endswith("B0_resnet18.yaml"):
+            return 1
+        finished_run(tmp_path, "B1_seed42")
+        return 0
+
+    calls, out, code = matrix(monkeypatch, capsys, "--configs", "B0", "B1", "--seeds", "42", "--runs-dir", tmp_path,
+                              "--hf-repo", "r", "--hf-prefix", "molab/", on_train=train)
+    assert [Path(c[1]).name for c in calls] == ["train.py", "train.py", "evaluate.py"]
+    assert calls[1][calls[1].index("--config") + 1].endswith("B1_aug.yaml")
+    assert "[fail] B0_seed42: train.py ended with exit code 1; going on with the next run" in out
+    assert [message for message, _ in hub.commits] == ["molab/B1_seed42"]
+    assert "FAILED runs ['B0_seed42']" in code
+
+
+def test_hf_repo_refuses_a_runs_dir_inside_the_repo(monkeypatch, capsys, fake_hub_module):
+    """The repo's runs/ holds the laptop runs' committed files: train.py refuses those folders (molab, 30/11)."""
+    monkeypatch.setattr(hf_runs, "api", lambda: pytest.fail("the hub must not be contacted"))
+    calls, out, code = matrix(monkeypatch, capsys, "--configs", "B2", "--runs-dir", REPO / "runs",
+                              "--hf-repo", "r", "--hf-prefix", "molab/")
+    assert code == 2 and calls == [] and "--runs-dir outside the repo" in out
 
 
 def test_hf_prefix_needs_a_repo_and_a_slash(monkeypatch, capsys):

@@ -37,6 +37,12 @@ def ram_gib() -> float | None:
     return None
 
 
+def free_disk_gib(path: str) -> float | None:
+    """Free space in GiB, or None when the sandbox reports a placeholder instead (molab said 8 EiB)."""
+    free = shutil.disk_usage(path).free / 2**30
+    return None if free > 2**20 else free          # above 1 PiB: not a real disk
+
+
 def gpu_steps(steps: int = 30, batch: int = 64) -> float:
     """Images per second of ResNet-18 training steps under fp16 AMP (two-view batches of 2 x 32 like B2..P)."""
     import torch
@@ -75,10 +81,11 @@ def main() -> int:
 
     meta = collect_meta()
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
-    free = shutil.disk_usage("/tmp" if Path("/tmp").is_dir() else ".").free / 2**30
+    free = free_disk_gib("/tmp" if Path("/tmp").is_dir() else ".")
     ram = ram_gib()
     print(f"GPU {meta.get('gpu')} ({meta.get('gpu_mem_total_gb')} GB, capability {meta.get('gpu_capability')}); "
-          f"CPUs {cpus}; RAM {'unknown' if ram is None else f'{ram:.0f} GiB'}; free disk {free:.0f} GiB")
+          f"CPUs {cpus}; RAM {'unknown' if ram is None else f'{ram:.0f} GiB'}; "
+          f"free disk {'unknown' if free is None else f'{free:.0f} GiB'}")
     print(f"Python {meta['python']}; torch {meta['torch']} (CUDA {meta['cuda']}, cuDNN {meta['cudnn']}); "
           f"torchvision {meta['torchvision']}; git {meta['git_commit']} (dirty: {meta['git_dirty']})")
     print(f"packages: {meta['packages']}")
