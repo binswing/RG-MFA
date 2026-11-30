@@ -3,6 +3,7 @@
 B0: CE on the clean view only (the trainer calls F.cross_entropy directly).
 B1: ce_two_view, i.e. CE on the clean and the corrupted view, no consistency (lambda = 0).
 B2 / A0..P: ce_two_view + lambda * JS(clean, corrupted). Both views come from one forward pass.
+A2 / P: + gate_balance_weight * KL(batch-mean gate || uniform) (gate_balance_loss), against gate collapse.
 """
 from __future__ import annotations
 
@@ -46,24 +47,29 @@ def total_loss(
     lam: float,
     gates: torch.Tensor | None = None,
     gate_balance_weight: float = 0.0,
-    ) -> tuple[torch.Tensor, dict]:
-    """
-    Loss = CE + lambda * JS + beta * BL 
-    -> (loss, {"ce": float, "js": float, "gate_bal": float}). 
-    With lam == 0 and gate_balance_weight == 0 it must equal ce_two_view exactly (B1).
+) -> tuple[torch.Tensor, dict]:
+    """Loss = CE (both views) + lam * JS + gate_balance_weight * gate_balance_loss(gates).
+
+    -> (loss, {"ce": float, "js": float, "gate_bal": float | None}). Each term is added independently, so the
+    balance term also applies with lam == 0. A term with weight 0 is logged but not trained on (JS for B1, the
+    balance term of an unbalanced gate); gate_bal is None for models without a gate (gates is None).
+    With lam == 0 and no balance term the loss is ce_two_view exactly (B1).
     """
     ce = ce_two_view(logits_clean, logits_aug, y)
+    loss = ce
     if lam == 0:
         with torch.no_grad():
             js = js_consistency(logits_clean, logits_aug)        # logged for B1, not trained on
-        return ce, {"ce": float(ce.detach()), "js": float(js)}
     else:
         js = js_consistency(logits_clean, logits_aug)
-        loss = ce + float(lam) * js 
-
-    bal_val = 0.0
-    if gates is not None and float(gate_balance_weight) > 0.0:
-        bal = gate_balance_loss(gates)
-        loss = loss + float(gate_balance_weight) * bal
-        bal_val = float(bal.detach())
-    return loss, {"ce": float(ce.detach()), "js": float(js.detach()), "gate_bal": bal_val}
+        loss = loss + float(lam) * js
+    bal = None
+    if gates is not None:
+        if gate_balance_weight > 0:
+            bal = gate_balance_loss(gates)
+            loss = loss + float(gate_balance_weight) * bal
+        else:
+            with torch.no_grad():
+                bal = gate_balance_loss(gates)                  # logged, not trained on
+    return loss, {"ce": float(ce.detach()), "js": float(js.detach()),
+                  "gate_bal": None if bal is None else float(bal.detach())}

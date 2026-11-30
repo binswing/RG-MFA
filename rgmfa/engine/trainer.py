@@ -34,7 +34,8 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 
 HEAD_PREFIXES = ("projector.", "fusion.", "classifier.")      # see rgmfa/models/__init__.py
-LOG_FIELDS = ("epoch", "lr_backbone", "lr_head", "train_loss", "train_ce", "train_js", "train_acc",
+GATED_FUSIONS = ("gate", "agreement_gate")                    # A2, P: the only models with a gate to balance
+LOG_FIELDS = ("epoch", "lr_backbone", "lr_head", "train_loss", "train_ce", "train_js", "train_gate_bal", "train_acc",
               "val_clean_acc", "val_seen_acc", "val_selection", "best_selection", "is_best",
               "gate_l2", "gate_l3", "gate_l4", "gate_entropy",
               "agreement_l2", "agreement_l3", "agreement_l4", "agreement_std",
@@ -181,6 +182,13 @@ def _check_cfg(cfg: dict) -> None:
         raise ValueError("two_view training needs train.corruption")
     if not t.get("two_view") and float(t.get("consistency_lambda", 0.0)) != 0.0:
         raise ValueError("consistency_lambda > 0 needs two_view: true")
+    balance = float(t.get("gate_balance_weight", 0.0))
+    if balance < 0:
+        raise ValueError("gate_balance_weight must be >= 0")
+    if balance > 0 and cfg.get("model", {}).get("fusion") not in GATED_FUSIONS:
+        raise ValueError(f"gate_balance_weight > 0 needs a gated fusion {GATED_FUSIONS}; this model has no gate")
+    if balance > 0 and not t.get("two_view"):
+        raise ValueError("gate_balance_weight > 0 needs two_view: true (single-view training has no balance term)")
 
 
 # --------------------------------------------------------------------------- training
@@ -283,7 +291,7 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
         if cuda:
             torch.cuda.reset_peak_memory_stats(device)
         model.train()
-        sums = {"loss": 0.0, "ce": 0.0, "js": 0.0, "correct": 0, "n": 0}
+        sums = {"loss": 0.0, "ce": 0.0, "js": 0.0, "gate_bal": None, "correct": 0, "n": 0}
         opt.zero_grad(set_to_none=True)
         for i, batch in enumerate(train_loader):
             if i >= steps_per_epoch * accum:
@@ -304,7 +312,7 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
             else:
                 logits_clean = logits
                 loss = F.cross_entropy(logits.float(), y)
-                parts = {"ce": float(loss.detach()), "js": None}
+                parts = {"ce": float(loss.detach()), "js": None, "gate_bal": None}
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite loss at epoch {epoch}, batch {i}")
             scaler.scale(loss / accum).backward()
@@ -318,6 +326,8 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
             sums["loss"] += float(loss.detach()) * n
             sums["ce"] += parts["ce"] * n
             sums["js"] += (parts["js"] or 0.0) * n
+            if parts["gate_bal"] is not None:                    # gated models only; logged even when not trained on
+                sums["gate_bal"] = (sums["gate_bal"] or 0.0) + parts["gate_bal"] * n
             sums["correct"] += int((logits_clean.detach().argmax(1) == y).sum())
         train_time = time.perf_counter() - t0
 
@@ -335,6 +345,7 @@ def train(cfg: dict, seed: int, run_dir: str, provenance: dict | None = None) ->
             "lr_backbone": opt.param_groups[0]["lr"], "lr_head": opt.param_groups[1]["lr"],
             "train_loss": sums["loss"] / sums["n"], "train_ce": sums["ce"] / sums["n"],
             "train_js": sums["js"] / sums["n"] if two_view else None,
+            "train_gate_bal": None if sums["gate_bal"] is None else sums["gate_bal"] / sums["n"],
             "train_acc": sums["correct"] / sums["n"],
             "val_clean_acc": summary["clean_accuracy"], "val_seen_acc": summary["seen_accuracy"],
             "val_selection": selection, "best_selection": best, "is_best": int(is_best),

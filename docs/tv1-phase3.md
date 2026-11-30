@@ -72,6 +72,13 @@ Environment: Windows, Python 3.11.9, `pytest 9.2.0`, CPU PyTorch (`data/raw/NWPU
 
 ## 5. Handoff Actions for TV3 (GPU Verification Before Full Runs)
 
+> **Done on 30/11 (TV3), with two changes to the plan below; see §6.**
+> - **Full train split.** The pilots used the full train split, not 10 %, so they compare directly with the collapsed P pilot.
+> - **Gate health, not `gate_entropy`.** β was chosen on gate health from `scripts/gate_health.py`.
+>   `gate_entropy` is a mean per-image entropy, and it is highest when every image gets the same uniform gate (that is A1).
+>
+> Result: **β = 0.25** in both A2 and P.
+
 1. **Review changes in `rgmfa/losses.py`, `rgmfa/engine/trainer.py`, and `configs/base.yaml`** on branch `tv1/phase3-gate-balance`.
 2. **Run a quick 3-epoch GPU check on 10% real RESISC45** (`phase2_cpu_runs/` is git-ignored, ~5 min per run on RTX 2050) comparing the two shortlisted candidates (`0.25` vs `0.50`):
 
@@ -83,3 +90,72 @@ Environment: Windows, Python 3.11.9, `pytest 9.2.0`, CPU PyTorch (`data/raw/NWPU
 3. **Inspect `log.csv` (`val_selection`, `gate_l2/l3/l4`, `gate_entropy`, `agreement_l2/l3/l4`, `agreement_std`):**
    - Pick the smaller `beta` (`0.25` preferred if it stays uncollapsed on real RESISC45; otherwise `0.50`) that keeps `gate_l2`/`gate_l3` active (`gate_entropy ~ 0.60–0.95`), preserves `val_selection`, and moves `agreement_*` away from `0` (`docs/protocol.md` section 5).
 4. **Lock the chosen `beta`:** Set identical `train.gate_balance_weight: <beta>` in both `configs/experiments/A2_gate.yaml` and `configs/experiments/P_rgmfa.yaml`, record the decision in `docs/decisions.md`, and proceed with the main Phase-3 pilot matrix.
+
+---
+
+## 6. Review (TV3, 30 November 2026)
+
+Reviewed `7af4ef0` and fixed the findings below on this branch. The approach (balance loss on the batch-mean gate,
+near-uniform init, float32 gates) is kept unchanged.
+
+### GPU pilots on real data
+
+Setup:
+- 3 epochs, seed 42, full train split, val evaluation with `scripts/evaluate.py`.
+- Code at `7af4ef0`, clean tree.
+- Gate statistics come from `scripts/gate_health.py` and cover all 10 val conditions.
+
+Two terms in the table:
+- **gate_mi** is H(mean gate) − mean H(gate): 0 when every image gets the same gate.
+- **Shift** is the largest paired clean-to-corrupted change, half the L1 distance per image.
+
+| Run | Mean gate L2 / L3 / L4 | Max gate > 0.9 | gate_mi | Max shift | Agreement (clean) L2 / L3 / L4 | Selection |
+| --- | --- | --- | --- | --- | --- | --- |
+| `P_pilot3ep` (no balance, before this branch) | 0 / 0 / 1.00 | 100 % | 0.000 | 0.000 | −0.01 / 0.02 / 0.02 | 92.90 |
+| `P_pilot3ep.bal0.25` | 0.16 / 0.22 / 0.62 | 0.1 % | 0.113 | 0.067 | 0.06 / 0.32 / 0.30 | 92.88 |
+| `P_pilot3ep.bal0.5` | 0.23 / 0.27 / 0.50 | 2.8 % | 0.185 | 0.070 | 0.05 / 0.32 / 0.32 | 92.72 |
+| `A2_pilot3ep.bal0.25` | 0.16 / 0.23 / 0.61 | 3.7 % | 0.138 | 0.066 | (no agreement) | 93.01 |
+
+**What the pilots show:**
+- **The fix works on real data.** Every scale stays in use, and the gate differs between images.
+- **The gate responds to corruption.** Under corruption it moves weight from layer2/3 to layer4, and the move grows
+  with severity: the shift is 0.009 at noise L1 and 0.067 at JPEG L3 for P at β = 0.25.
+- **Accuracy is unchanged** against the collapsed pilot. The differences are within the noise of a 3-epoch,
+  single-seed pilot.
+- **β = 0.25 chosen.** It is the smaller shortlisted value that does not collapse (TV1's rule). β = 0.5 also works.
+  The decision is recorded in `docs/decisions.md`, dated 30/11.
+- **A2 and P behave almost the same at 3 epochs** (shift 0.066 vs 0.067, gate_mi 0.14 vs 0.11). So far the agreement
+  inputs don't change how the gate reacts to corruption. A2 vs P in the full runs is exactly what tests this; it is not
+  a reason to change β.
+- **These are 3-epoch pilots.** Re-check the full A2 and P runs with
+  `python scripts/gate_health.py --run runs/A2_seed42 runs/P_seed42`.
+
+### Findings and fixes
+
+1. **The balance weight was 0 in A2 and P.** As committed, the main runs would still collapse.
+   - Fixed: both configs now have `gate_balance_weight: 0.25`.
+   - A test checks that A2 and P keep the same value.
+2. **`total_loss` dropped the balance term when λ = 0**, because it returned before adding it.
+   - Fixed: each term is now added independently, and a test covers the λ = 0 case.
+   - `_check_cfg` now rejects a negative weight, a weight > 0 on a model without a gate (B0–B2, A0, A1, A1c), and a
+     weight > 0 in single-view training, which has no balance term. §1 described this check, but it did not exist.
+3. **The balance term was not logged.**
+   - `log.csv` now has a `train_gate_bal` column for A2 and P. It is logged even at weight 0, so a collapsing gate shows
+     a value near ln 3 = 1.10. The column is empty for models without a gate.
+   - `total_loss` returns `gate_bal: None` for those models.
+4. **The β rule used `gate_entropy`.** That column rewards a uniform gate on every image.
+   - Replaced by `scripts/gate_health.py`. It reports the mean gate, the share of images with a max gate > 0.9, gate_mi,
+     the paired clean-to-corrupted shift per condition, and agreement.
+   - The pilots used the full train split, and A2 was checked at the chosen β, so β is not tuned on P alone.
+5. **The toy collapse test barely separated fixed from unfixed code.** Without the balance term it reached entropy 0.338
+   against the 0.35 threshold.
+   - Now the same toy runs at β = 0 and β = 0.25, for both the A2 and the P gate.
+   - It requires a clear gap: the layer-4 gate is > 0.99 at β = 0, and < 0.85 with the other scales > 0.05 at β = 0.25.
+6. **Nits:** missing end-of-file newlines, an `else` after a `return`, and the wording of the init comment.
+
+`pytest`: 169 passed (161 before this review). The 8 new tests are:
+- `total_loss` at λ = 0;
+- `_check_cfg` rejections (4 cases);
+- A2 and P sharing β;
+- `gate_health`;
+- the toy test, which now runs for both gates.

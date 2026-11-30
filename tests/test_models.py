@@ -104,7 +104,9 @@ def test_two_view_js_and_balance_forward_backward_finite_under_autocast(fusion):
         )
         assert torch.isfinite(loss)
         assert torch.isfinite(out["logits"]).all()
-        assert parts["ce"] >= 0.0 and parts["js"] >= 0.0 and parts["gate_bal"] >= 0.0
+        assert parts["ce"] >= 0.0 and parts["js"] >= 0.0
+        assert (parts["gate_bal"] is None) == (out["gates"] is None)              # None for the ungated A1
+        assert parts["gate_bal"] is None or parts["gate_bal"] >= 0.0
         loss.backward()
         for name, p in m.named_parameters():
             if p.requires_grad:
@@ -155,35 +157,55 @@ def test_gated_fusion_near_uniform_init_and_extreme_inputs(use_agreement):
     assert (g_ext >= 0.0).all()
 
 
-def test_gated_fusion_with_balance_loss_resists_collapse():
+def _toy_gate(balance_weight: float, use_agreement: bool, steps: int = 200) -> torch.Tensor:
+    """Only the third scale carries the label (like layer4 vs layer2/3): -> mean gate on the last batch."""
     torch.manual_seed(42)
-    gf = GatedFusion(d=128, hidden=128, use_agreement=True).train()
-    head = torch.nn.Linear(128, 45)
-    opt = torch.optim.AdamW(
-        list(gf.parameters()) + list(head.parameters()), lr=5e-4, weight_decay=1e-4
-    )
-    y = torch.randint(0, 45, (16,))
-    signal = torch.randn(45, 128)
-
-    for _ in range(60):
-        h_sim = torch.stack(
-            [
-                torch.randn(16, 128),
-                torch.randn(16, 128),
-                signal[y] + 0.1 * torch.randn(16, 128),
-            ],
-            dim=1,
-        )
-        z, aux = gf(h_sim)
-        loss = torch.nn.functional.cross_entropy(head(z), y) + 0.5 * gate_balance_loss(
-            aux["gates"]
-        )
+    gf = GatedFusion(d=32, hidden=32, use_agreement=use_agreement).train()
+    head = torch.nn.Linear(32, 10)
+    opt = torch.optim.AdamW(list(gf.parameters()) + list(head.parameters()), lr=5e-3, weight_decay=1e-4)
+    signal = torch.randn(10, 32)
+    for _ in range(steps):
+        y = torch.randint(0, 10, (32,))
+        h = torch.stack([torch.randn(32, 32), torch.randn(32, 32), signal[y] + 0.1 * torch.randn(32, 32)], dim=1)
+        z, aux = gf(h)
+        loss = torch.nn.functional.cross_entropy(head(z), y) + balance_weight * gate_balance_loss(aux["gates"])
         opt.zero_grad()
         loss.backward()
         opt.step()
+    assert torch.isfinite(aux["gates"]).all()
+    return aux["gates"].detach().mean(dim=0)
 
-    g = aux["gates"].detach()
-    entropy = float(-(g * torch.log(g.clamp_min(1e-12))).sum(dim=-1).mean())
-    assert torch.isfinite(g).all()
-    assert g.mean(dim=0).min().item() >= 0.05
-    assert entropy >= 0.35
+
+@pytest.mark.parametrize("use_agreement", [False, True])
+def test_gated_fusion_with_balance_loss_resists_collapse(use_agreement):
+    """Without the balance term the toy gate collapses onto the informative scale; with it, it clearly does not."""
+    collapsed = _toy_gate(0.0, use_agreement)
+    balanced = _toy_gate(0.25, use_agreement)
+    assert collapsed[2] > 0.99
+    assert balanced[2] < 0.85 and balanced[:2].min() > 0.05
+
+
+def test_gate_health_separates_input_conditioning_from_entropy(tmp_path):
+    """A uniform gate on every image has maximal entropy but no input conditioning (gate_mi 0)."""
+    import math
+
+    import numpy as np
+    from scripts.gate_health import gate_health
+
+    clean = np.array([[.8, .1, .1], [.1, .8, .1], [.1, .1, .8], [.1, .1, .8]])
+    moved = clean + np.array([-.05, -.05, .1])               # every image moves 0.1 of its weight to layer4
+    uniform = np.full((4, 3), 1 / 3)
+    path = tmp_path / "predictions_val.npz"
+    np.savez(path, conditions=np.array(["clean", "jpeg", "gaussian_blur"]), level_indices=np.array([-1, 2, 2]),
+             targets=np.zeros(4, dtype=int), predictions=np.zeros((3, 4), dtype=int),
+             gates=np.stack([clean, moved, uniform]))
+    clean_row, jpeg_row, blur_row = gate_health(path)["conditions"]
+    assert clean_row["gate_mi"] > 0.3 and clean_row["shift"] == 0
+    assert jpeg_row["shift"] == pytest.approx(0.1) and jpeg_row["shift_l4"] == pytest.approx(0.1)
+    assert blur_row["gate_mi"] == pytest.approx(0, abs=1e-9)
+    assert blur_row["gate_entropy"] == pytest.approx(math.log(3))
+    assert "agreement_l2" not in clean_row                    # A2: no agreement array
+    np.savez(path, conditions=np.array(["clean"]), level_indices=np.array([-1]), targets=np.zeros(4, dtype=int),
+             predictions=np.zeros((1, 4), dtype=int))
+    with pytest.raises(ValueError, match="no gates"):
+        gate_health(path)

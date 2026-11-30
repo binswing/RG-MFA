@@ -1,4 +1,5 @@
 _base_: ../base.yaml
 name: A2            # input-conditioned gate from [h2;h3;h4] (no agreement features)
 model: {fusion: gate}
-train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 4.0}
+train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 4.0,
+        gate_balance_weight: 0.25}   # same as P (decisions.md 2026-11-30); without it the gate collapses to layer4

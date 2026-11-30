@@ -167,6 +167,8 @@ python scripts/make_figures.py --split val
 ```
 
 Repeat the evaluation command for each available run before generating the report.
+For the gated models (A2, P), `python scripts/gate_health.py --run runs/A2_seed42 runs/P_seed42` checks the gate.
+It reads the saved predictions and reports gate collapse, input conditioning (`gate_mi`) and the clean-to-corrupted gate shift.
 Use `--data-root` if the images are stored elsewhere. Use `--batch-size` and
 `--workers` to fit the evaluation to the machine. Alternatively supply
 `--predictions FILE.csv` with columns `image_id,y_true,y_pred,condition,level_idx`.

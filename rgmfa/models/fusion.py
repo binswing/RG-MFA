@@ -143,7 +143,7 @@ class GatedFusion(nn.Module):
             nn.GELU(),
             nn.Linear(self.hidden, self.num_scales),
         )
-        # Init param around 1/3 when start 
+        # Near-zero last layer: every image starts with gates of about 1/3 each (gradients still reach gate_mlp[0]).
         out_proj = self.gate_mlp[-1]
         nn.init.normal_(out_proj.weight, mean=0.0, std=1e-3)
         nn.init.zeros_(out_proj.bias)

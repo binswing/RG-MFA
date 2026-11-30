@@ -53,6 +53,20 @@ def test_total_loss_includes_gate_balance_when_enabled():
     base, parts0 = total_loss(lc, la, y, lam=4.0, gates=gates, gate_balance_weight=0.0)
     with_bal, parts1 = total_loss(lc, la, y, lam=4.0, gates=gates, gate_balance_weight=0.5)
     expected = base + 0.5 * gate_balance_loss(gates)
-    assert parts0["gate_bal"] == 0.0
-    assert parts1["gate_bal"] > 0.0
+    assert parts0["gate_bal"] == pytest.approx(float(gate_balance_loss(gates)))   # logged, not trained on
+    assert parts1["gate_bal"] == parts0["gate_bal"] > 0.0
     assert torch.allclose(with_bal, expected, atol=1e-6)
+    assert total_loss(lc, la, y, lam=4.0)[1]["gate_bal"] is None                  # no gate (B2)
+
+
+def test_gate_balance_applies_without_consistency():
+    """lam == 0 must not skip the balance term (it once returned before adding it)."""
+    from rgmfa.losses import gate_balance_loss, total_loss
+
+    lc, la, y = torch.randn(4, 45), torch.randn(4, 45), torch.randint(0, 45, (4,))
+    gates = torch.tensor([[0.0, 0.0, 1.0]] * 4, requires_grad=True)
+    loss, parts = total_loss(lc, la, y, lam=0.0, gates=gates, gate_balance_weight=0.5)
+    assert torch.allclose(loss, ce_two_view(lc, la, y) + 0.5 * gate_balance_loss(gates))
+    assert parts["gate_bal"] == pytest.approx(math.log(3.0), abs=1e-4)
+    loss.backward()
+    assert gates.grad is not None and gates.grad.abs().sum() > 0

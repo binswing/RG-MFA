@@ -1,6 +1,7 @@
 """Trainer (TV3 phase 2): B0/B2/P on a tiny synthetic RESISC45-like folder, CPU only, no downloads."""
 import csv
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -55,7 +56,7 @@ def test_b0_trains_logs_and_its_checkpoint_loads_in_the_evaluator(mini, tmp_path
     run = tmp_path / "runs/B0_seed42"
     result = T.train(config(mini, "B0_resnet18.yaml"), 42, run)
     rows = log_rows(run)
-    assert [r["epoch"] for r in rows] == ["0", "1"] and rows[0]["train_js"] == ""
+    assert [r["epoch"] for r in rows] == ["0", "1"] and rows[0]["train_js"] == "" and rows[0]["train_gate_bal"] == ""
     assert all(0 <= float(r["val_selection"]) <= 1 for r in rows)
     assert result["best_selection"] == max(float(r["val_selection"]) for r in rows)
     model, cfg = E.load_checkpoint(run / "best.pt", "cpu")          # TV4's strict, offline loader
@@ -91,6 +92,7 @@ def test_two_view_js_run_resumes_to_the_same_weights(mini, tmp_path, monkeypatch
     assert all(torch.equal(a[k], b[k]) for k in a)
     rows = log_rows(tmp_path / "resumed")
     assert [r["epoch"] for r in rows] == ["0", "1"] and float(rows[0]["train_js"]) > 0
+    assert rows[0]["train_gate_bal"] == ""                                     # B2 has no gate
     with pytest.raises(ValueError, match="different config"):
         T.train(config(mini, "B2_aug_js.yaml", "train.consistency_lambda=1.0"), 7, tmp_path / "resumed")
 
@@ -102,6 +104,28 @@ def test_p_logs_gates_and_agreement(mini, tmp_path):
     gates = [float(row[f"gate_l{i}"]) for i in (2, 3, 4)]
     assert sum(gates) == pytest.approx(1, abs=1e-4) and float(row["gate_entropy"]) > 0
     assert all(row[f"agreement_l{i}"] != "" for i in (2, 3, 4)) and float(row["agreement_std"]) >= 0
+    assert 0 <= float(row["train_gate_bal"]) <= math.log(3) + 1e-6           # P trains with the balance term
+
+
+@pytest.mark.parametrize(("name", "overrides", "message"), [
+    ("P_rgmfa.yaml", ["train.gate_balance_weight=-0.1"], ">= 0"),
+    ("B2_aug_js.yaml", ["train.gate_balance_weight=0.25"], "no gate"),
+    ("A1_uniform.yaml", ["train.gate_balance_weight=0.25"], "no gate"),
+    ("P_rgmfa.yaml", ["train.two_view=false", "train.consistency_lambda=0.0"], "two_view"),
+])
+def test_gate_balance_weight_is_only_accepted_where_it_is_trained(name, overrides, message):
+    with pytest.raises(ValueError, match=message):
+        T._check_cfg(load_config(REPO / f"configs/experiments/{name}", overrides))
+
+
+def test_a2_and_p_share_the_gate_balance_weight():
+    """decisions.md 2026-11-30: beta = 0.25 for both gated models (protocol section 4: same method, same budget)."""
+    weights = {}
+    for name in ("A2_gate.yaml", "P_rgmfa.yaml"):
+        cfg = load_config(REPO / f"configs/experiments/{name}")
+        T._check_cfg(cfg)
+        weights[cfg["name"]] = cfg["train"]["gate_balance_weight"]
+    assert weights == {"A2": 0.25, "P": 0.25}
 
 
 def test_condition_stack_batches_never_mix_conditions(mini):
