@@ -95,7 +95,8 @@ python scripts/train.py --config configs/experiments/B2_aug_js.yaml --seed 42 --
 
 `--set section.key=value` overrides the config, and the run's `config.yaml` records it. Use `--variant` for runs
 outside the main matrix (λ grid, data fraction), so the report lists them separately. `run_matrix.py` takes
-`--variant` too.
+`--variant` too. When a run fails, `run_matrix.py` goes on with the next one and exits with code 1 at the end,
+listing the failed runs.
 **Windows:** each DataLoader worker loads PyTorch and CUDA and commits about 1.2 GB. On a 16 GB machine, use
 `--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
 Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
@@ -144,9 +145,11 @@ access to `DL-261/rgmfa-runs`) and what to do when a step fails. molab keeps its
 cu126 pin has no kernels for its GPU). Before anything trains, it checks Pillow, OpenCV and numpy against
 `requirements-lock.txt`, every image's sha256 and the suite fingerprint against the laptops' value (protocol §2).
 
-There, `run_matrix.py --hf-repo DL-261/rgmfa-runs --hf-prefix molab/` stores each run under `molab/<run>/` as soon as it
-is evaluated: every file except `last.pt`, in one commit. Runs already stored are skipped, so a new session carries on,
-and a folder that exists in the repo is never written again. To commit the small files from a laptop:
+There, `run_matrix.py --runs-dir /tmp/rgmfa-runs --hf-repo DL-261/rgmfa-runs --hf-prefix molab/` stores each run under
+`molab/<run>/` as soon as it is evaluated: every file except `last.pt`, in one commit. Runs already stored are skipped,
+so a new session carries on, and a folder that exists in the repo is never written again. `--hf-repo` refuses a
+`--runs-dir` inside the repo, whose `runs/` holds the laptop runs' committed files. To commit the small files from a
+laptop:
 
 ```sh
 hf download DL-261/rgmfa-runs --include "molab/B2_lam1_seed42/*" --exclude "*.pt" --local-dir <folder>

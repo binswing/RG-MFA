@@ -120,8 +120,9 @@ else:
 # every run compared in the paper is trained on molab). Each run is stored on Hugging Face under molab/ as soon as it
 # is evaluated. Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell again:
 # the stored runs are skipped. When it has ended, download the notebook as 01_seed42_lambda_b0_b1.ipynb.
-TRAIN = (f"{PY} scripts/run_matrix.py --seeds 42 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/ "
-         f"--set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
+# --runs-dir is outside the clone: the clone's runs/ holds the laptop runs' committed files, which train.py refuses.
+TRAIN = (f"{PY} scripts/run_matrix.py --seeds 42 --runs-dir /tmp/rgmfa-runs --hf-repo DL-261/rgmfa-runs "
+         f"--hf-prefix molab/ --set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
 JOB = "; ".join([f"{TRAIN} --configs B2",
                  f"{TRAIN} train.consistency_lambda=1.0 --configs B2 --variant lam1",
                  f"{TRAIN} train.consistency_lambda=12.0 --configs B2 --variant lam12",
@@ -175,3 +176,5 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/seed42.log | tail 
 | `WARNING: ... torch ... changed` or `... differ from requirements-lock.txt` (cell 3) | the install changed what must not change | stop and send the output |
 | `suite fingerprint ... differs` (cell 4) | this machine corrupts images differently from the laptops | stop: runs from it would not be comparable |
 | `cannot write to DL-261/rgmfa-runs` | `HF_TOKEN` is missing or read-only | make a token with write access to the repo and restart |
+| `--hf-repo needs a --runs-dir outside the repo` | cell 5 trains into the clone's `runs/`, which holds the laptop runs' committed files | copy cell 5 again from this README (it has `--runs-dir /tmp/rgmfa-runs`) |
+| `[fail] <run>: train.py ended with exit code N; going on with the next run` (cell 6) | that run failed; the runs after it still train, and the job ends with exit code 1 | send the output of cell 6; the traceback is above the line in `storage/jobs/<job>.log` |

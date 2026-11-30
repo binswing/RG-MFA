@@ -3,18 +3,22 @@
 Each run is `scripts/train.py` (resumes from last.pt when interrupted) followed by
 `scripts/evaluate.py --checkpoint best.pt --split val`, in separate processes. Configs are named by
 their `name:` field (B0, B1, B2, A0, A1, A1c, A2, P, X). --variant names runs outside the main matrix
-(train.py), e.g. the lambda grid.
+(train.py), e.g. the lambda grid. A run that fails does not stop the matrix: the next run starts, and
+the exit code is 1 at the end, with the failed runs listed.
 
 With --hf-repo (molab, scripts/molab/README.md) every run is stored in that Hugging Face repo under
 <--hf-prefix><run>/ as soon as it is evaluated (scripts/hf_runs.py), and a run already stored there is
-skipped, so the matrix carries on in a new session. A failed upload does not stop the matrix; the exit
-code is then 1 and starting the matrix again in the same session uploads the run.
+skipped, so the matrix carries on in a new session. A failed upload does not stop the matrix either;
+starting the matrix again in the same session uploads the run. --hf-repo needs a --runs-dir outside the
+repo: the repo's runs/ holds the committed small files of the laptop runs, so train.py would refuse
+those folders, and only runs trained on this machine may be stored.
 
 Owner: TV3.  Usage:
     python scripts/run_matrix.py --configs B0 B1 B2 A0 A1 A2 P --seeds 42
     python scripts/run_matrix.py --configs B2 A2 P --seeds 123 2026 --set data.num_workers=2
     python scripts/run_matrix.py --configs B2 --seeds 42 --variant lam12 --set train.consistency_lambda=12.0
-    python scripts/run_matrix.py --configs B2 --seeds 42 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/
+    python scripts/run_matrix.py --configs B2 --seeds 42 --runs-dir /tmp/rgmfa-runs \\
+        --hf-repo DL-261/rgmfa-runs --hf-prefix molab/
 """
 import argparse
 import re
@@ -62,8 +66,11 @@ def main() -> None:
         p.error(f"--variant {a.variant!r}: lowercase letters, digits and dots, starting with a letter")
     if a.hf_prefix and not (a.hf_repo and a.hf_prefix.endswith("/")):
         p.error("--hf-prefix needs --hf-repo and must end with /")
+    if a.hf_repo and Path(a.runs_dir).resolve().is_relative_to(REPO):
+        p.error(f"--hf-repo needs a --runs-dir outside the repo ({REPO}): its runs/ holds the committed "
+                "files of the laptop runs. On molab: --runs-dir /tmp/rgmfa-runs")
 
-    client, stored, failed = None, set(), []
+    client, stored, failed, upload_failed = None, set(), [], []
     if a.hf_repo and not a.dry_run:
         sys.path.insert(0, str(SCRIPTS))                 # hf_runs.py sits next to this script
         import hf_runs
@@ -90,10 +97,18 @@ def main() -> None:
                     [python, str(REPO / "scripts/evaluate.py"), "--run", str(run), "--checkpoint", "best.pt",
                      "--split", "val"],
                 ]
+                code = 0
                 for command in commands:
                     print("[run] " + " ".join(command), flush=True)
                     if not a.dry_run:
-                        subprocess.run(command, check=True)
+                        code = subprocess.run(command).returncode
+                        if code != 0:
+                            break
+                if code != 0:
+                    failed.append(run.name)
+                    print(f"[fail] {run.name}: {Path(command[1]).name} ended with exit code {code}; "
+                          "going on with the next run", flush=True)
+                    continue
             if a.hf_repo:
                 print(f"[push] {run} -> {where}", flush=True)
                 if a.dry_run:
@@ -103,10 +118,15 @@ def main() -> None:
                     stored.add(run.name)
                     print(f"[push] done, {size / 2**20:.1f} MiB", flush=True)
                 except Exception as err:  # noqa: BLE001 - the next runs go on; this one is uploaded on the next start
-                    failed.append(run.name)
+                    upload_failed.append(run.name)
                     print(f"[push] UPLOAD FAILED for {run.name}: {type(err).__name__}: {err}", flush=True)
+    problems = []
     if failed:
-        sys.exit(f"UPLOAD FAILED for {failed}: start the matrix again in this session to upload them")
+        problems.append(f"FAILED runs {failed}: see the [fail] lines and the traceback above each")
+    if upload_failed:
+        problems.append(f"UPLOAD FAILED for {upload_failed}: start the matrix again in this session to upload them")
+    if problems:
+        sys.exit("; ".join(problems))
 
 
 if __name__ == "__main__":  # required on Windows (DataLoader workers use spawn)
