@@ -3,6 +3,7 @@
 B0: CE on the clean view only (the trainer calls F.cross_entropy directly).
 B1: ce_two_view, i.e. CE on the clean and the corrupted view, no consistency (lambda = 0).
 B2 / A0..P: ce_two_view + lambda * JS(clean, corrupted). Both views come from one forward pass.
+A2 / P: + gate_balance_weight * KL(batch-mean gate || uniform) (gate_balance_loss), against gate collapse.
 """
 from __future__ import annotations
 
@@ -34,13 +35,41 @@ def js_consistency(logits_clean: torch.Tensor, logits_aug: torch.Tensor) -> torc
     js = 0.5 * (kl_pm + kl_qm).mean()
     return js.clamp_min(0.0)           # clamping m only lowers the KL terms, so JS <= ln 2 holds; this removes -1e-9 noise
 
+def gate_balance_loss(gates: torch.Tensor) -> torch.Tensor:
+    """Batch-marginal KL(mean_gate || Uniform) >= 0; 0 when batch-mean gates are uniform, ln(S) if collapsed."""
+    g_mean = gates.float().mean(dim=0).clamp_min(1e-8)
+    return (math.log(g_mean.numel()) + (g_mean * torch.log(g_mean)).sum()).clamp_min(0.0)
 
-def total_loss(logits_clean, logits_aug, y, lam: float) -> tuple[torch.Tensor, dict]:
-    """-> (loss, {"ce": float, "js": float}). With lam == 0 it must equal ce_two_view exactly (B1)."""
+def total_loss(
+    logits_clean,
+    logits_aug,
+    y,
+    lam: float,
+    gates: torch.Tensor | None = None,
+    gate_balance_weight: float = 0.0,
+) -> tuple[torch.Tensor, dict]:
+    """Loss = CE (both views) + lam * JS + gate_balance_weight * gate_balance_loss(gates).
+
+    -> (loss, {"ce": float, "js": float, "gate_bal": float | None}). Each term is added independently, so the
+    balance term also applies with lam == 0. A term with weight 0 is logged but not trained on (JS for B1, the
+    balance term of an unbalanced gate); gate_bal is None for models without a gate (gates is None).
+    With lam == 0 and no balance term the loss is ce_two_view exactly (B1).
+    """
     ce = ce_two_view(logits_clean, logits_aug, y)
+    loss = ce
     if lam == 0:
         with torch.no_grad():
             js = js_consistency(logits_clean, logits_aug)        # logged for B1, not trained on
-        return ce, {"ce": float(ce.detach()), "js": float(js)}
-    js = js_consistency(logits_clean, logits_aug)
-    return ce + float(lam) * js, {"ce": float(ce.detach()), "js": float(js.detach())}
+    else:
+        js = js_consistency(logits_clean, logits_aug)
+        loss = loss + float(lam) * js
+    bal = None
+    if gates is not None:
+        if gate_balance_weight > 0:
+            bal = gate_balance_loss(gates)
+            loss = loss + float(gate_balance_weight) * bal
+        else:
+            with torch.no_grad():
+                bal = gate_balance_loss(gates)                  # logged, not trained on
+    return loss, {"ce": float(ce.detach()), "js": float(js.detach()),
+                  "gate_bal": None if bal is None else float(bal.detach())}

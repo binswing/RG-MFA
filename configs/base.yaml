@@ -27,6 +27,7 @@ train:
   two_view: false                  # true -> (clean, corrupted) views of each image in one batch
   corruption: null                 # configs/corruptions/train_seen.yaml for B1..P
   consistency_lambda: 0.0
+  gate_balance_weight: 0.0
   epochs: 25                       # fixed length; cosine schedule runs to the end
   early_stopping: null             # don't cut a cosine schedule short; keep the best-on-val checkpoint instead
   batch_size: 32                   # images per view; 32 x 2 views + AMP peaks at 1.3 GB (smoke test, RTX 2050)
