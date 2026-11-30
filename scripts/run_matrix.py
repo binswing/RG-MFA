@@ -2,13 +2,22 @@
 
 Each run is `scripts/train.py` (resumes from last.pt when interrupted) followed by
 `scripts/evaluate.py --checkpoint best.pt --split val`, in separate processes. Configs are named by
-their `name:` field (B0, B1, B2, A0, A1, A1c, A2, P, X).
+their `name:` field (B0, B1, B2, A0, A1, A1c, A2, P, X). --variant names runs outside the main matrix
+(train.py), e.g. the lambda grid.
+
+With --hf-repo (molab, scripts/molab/README.md) every run is stored in that Hugging Face repo under
+<--hf-prefix><run>/ as soon as it is evaluated (scripts/hf_runs.py), and a run already stored there is
+skipped, so the matrix carries on in a new session. A failed upload does not stop the matrix; the exit
+code is then 1 and starting the matrix again in the same session uploads the run.
 
 Owner: TV3.  Usage:
     python scripts/run_matrix.py --configs B0 B1 B2 A0 A1 A2 P --seeds 42
     python scripts/run_matrix.py --configs B2 A2 P --seeds 123 2026 --set data.num_workers=2
+    python scripts/run_matrix.py --configs B2 --seeds 42 --variant lam12 --set train.consistency_lambda=12.0
+    python scripts/run_matrix.py --configs B2 --seeds 42 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/
 """
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +25,8 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+VARIANT = re.compile(r"[a-z][a-z0-9.]*")       # as scripts/train.py
 
 
 def experiment_configs() -> dict[str, Path]:
@@ -28,36 +39,74 @@ def experiment_configs() -> dict[str, Path]:
     return out
 
 
+def run_name(name: str, seed: int, variant: str | None) -> str:
+    return f"{name}_{variant}_seed{seed}" if variant else f"{name}_seed{seed}"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--configs", nargs="+", required=True)
     p.add_argument("--seeds", nargs="+", type=int, default=[42])
     p.add_argument("--set", nargs="*", default=[])
+    p.add_argument("--variant", help="run outside the main matrix, e.g. lam12 (lowercase letters, digits, dots)")
     p.add_argument("--runs-dir", default="runs")
-    p.add_argument("--dry-run", action="store_true", help="print the commands only")
+    p.add_argument("--hf-repo", help="store every evaluated run in this Hugging Face repo, e.g. DL-261/rgmfa-runs")
+    p.add_argument("--hf-prefix", default="", help="folder in --hf-repo, e.g. molab/ (with the slash)")
+    p.add_argument("--dry-run", action="store_true", help="print the commands only (no training, no Hugging Face)")
     a = p.parse_args()
     known = experiment_configs()
     unknown = [c for c in a.configs if c not in known]
     if unknown:
         p.error(f"unknown configs {unknown}; known: {sorted(known)}")
+    if a.variant and not VARIANT.fullmatch(a.variant):
+        p.error(f"--variant {a.variant!r}: lowercase letters, digits and dots, starting with a letter")
+    if a.hf_prefix and not (a.hf_repo and a.hf_prefix.endswith("/")):
+        p.error("--hf-prefix needs --hf-repo and must end with /")
+
+    client, stored, failed = None, set(), []
+    if a.hf_repo and not a.dry_run:
+        sys.path.insert(0, str(SCRIPTS))                 # hf_runs.py sits next to this script
+        import hf_runs
+
+        client = hf_runs.api()
+        print(f"[hf] token of {hf_runs.check(client, a.hf_repo)} can write to {a.hf_repo}", flush=True)
+        stored = hf_runs.stored_runs(client, a.hf_repo, a.hf_prefix)
 
     python = sys.executable
     for name in a.configs:
         for seed in a.seeds:
-            run = Path(a.runs_dir) / f"{name}_seed{seed}"
-            if (run / "best.pt").is_file() and (run / "eval_val.json").is_file():
-                print(f"[skip] {run}: trained and evaluated")
+            run = Path(a.runs_dir) / run_name(name, seed, a.variant)
+            where = f"{a.hf_repo}/{a.hf_prefix}{run.name}/"
+            if run.name in stored:
+                print(f"[skip] {run.name}: stored in {where}", flush=True)
                 continue
-            commands = [
-                [python, str(REPO / "scripts/train.py"), "--config", str(known[name]), "--seed", str(seed),
-                 "--runs-dir", a.runs_dir] + (["--set", *a.set] if a.set else []),
-                [python, str(REPO / "scripts/evaluate.py"), "--run", str(run), "--checkpoint", "best.pt",
-                 "--split", "val"],
-            ]
-            for command in commands:
-                print("[run] " + " ".join(command), flush=True)
-                if not a.dry_run:
-                    subprocess.run(command, check=True)
+            if (run / "best.pt").is_file() and (run / "eval_val.json").is_file():
+                print(f"[skip] {run}: trained and evaluated", flush=True)
+            else:
+                commands = [
+                    [python, str(REPO / "scripts/train.py"), "--config", str(known[name]), "--seed", str(seed),
+                     "--runs-dir", a.runs_dir] + (["--variant", a.variant] if a.variant else [])
+                    + (["--set", *a.set] if a.set else []),
+                    [python, str(REPO / "scripts/evaluate.py"), "--run", str(run), "--checkpoint", "best.pt",
+                     "--split", "val"],
+                ]
+                for command in commands:
+                    print("[run] " + " ".join(command), flush=True)
+                    if not a.dry_run:
+                        subprocess.run(command, check=True)
+            if a.hf_repo:
+                print(f"[push] {run} -> {where}", flush=True)
+                if a.dry_run:
+                    continue
+                try:
+                    size = hf_runs.push(client, run, a.hf_repo, a.hf_prefix, stored)
+                    stored.add(run.name)
+                    print(f"[push] done, {size / 2**20:.1f} MiB", flush=True)
+                except Exception as err:  # noqa: BLE001 - the next runs go on; this one is uploaded on the next start
+                    failed.append(run.name)
+                    print(f"[push] UPLOAD FAILED for {run.name}: {type(err).__name__}: {err}", flush=True)
+    if failed:
+        sys.exit(f"UPLOAD FAILED for {failed}: start the matrix again in this session to upload them")
 
 
 if __name__ == "__main__":  # required on Windows (DataLoader workers use spawn)

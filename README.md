@@ -33,7 +33,8 @@ RG-MFA/
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
 │   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
 │   calibrate_unseen  corruption_table  check_pipeline  train  evaluate  run_matrix
-│   benchmark_efficiency  aggregate_results  stats  make_figures
+│   benchmark_efficiency  aggregate_results  stats  make_figures  gate_health  hf_runs
+│   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
 ├── runs/<config>_seed<seed>/      config snapshot, log.csv, eval_*.json, meta.json (weights git-ignored)
@@ -93,7 +94,8 @@ python scripts/train.py --config configs/experiments/B2_aug_js.yaml --seed 42 --
 ```
 
 `--set section.key=value` overrides the config, and the run's `config.yaml` records it. Use `--variant` for runs
-outside the main matrix (λ grid, data fraction), so the report lists them separately.
+outside the main matrix (λ grid, data fraction), so the report lists them separately. `run_matrix.py` takes
+`--variant` too.
 **Windows:** each DataLoader worker loads PyTorch and CUDA and commits about 1.2 GB. On a 16 GB machine, use
 `--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
 Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
@@ -133,6 +135,22 @@ uses exactly the frozen weights. The Hub's commit history keeps anything that is
 
 One-time setup by an organization admin: `hf repos create DL-261/rgmfa-runs --type model --private`. Give members
 who train write access and the others read access. Never put a token in a notebook, a config or git.
+
+## Train on molab
+
+molab (marimo's cloud notebooks) has a 96 GB Blackwell GPU and 20 CPUs. [scripts/molab/README.md](scripts/molab/README.md)
+has the six notebook cells, the two molab secrets they read (`GITHUB_TOKEN`, read-only for this repo; `HF_TOKEN`, write
+access to `DL-261/rgmfa-runs`) and what to do when a step fails. molab keeps its own torch build (2.11 with CUDA 13; the
+cu126 pin has no kernels for its GPU). Before anything trains, it checks Pillow, OpenCV and numpy against
+`requirements-lock.txt`, every image's sha256 and the suite fingerprint against the laptops' value (protocol §2).
+
+There, `run_matrix.py --hf-repo DL-261/rgmfa-runs --hf-prefix molab/` stores each run under `molab/<run>/` as soon as it
+is evaluated: every file except `last.pt`, in one commit. Runs already stored are skipped, so a new session carries on,
+and a folder that exists in the repo is never written again. To commit the small files from a laptop:
+
+```sh
+hf download DL-261/rgmfa-runs --include "molab/B2_lam1_seed42/*" --exclude "*.pt" --local-dir <folder>
+```
 
 ## TV4 phase-2 deliverables
 

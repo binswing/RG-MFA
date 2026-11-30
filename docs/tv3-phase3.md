@@ -110,15 +110,62 @@ Checkpoints and paired predictions (not in git; uploaded to `DL-261/rgmfa-runs` 
 | B1_seed42 | `fad34da9ba1e423f50e16dd2458eb85293e1f4b509693347b4187b4b01d9f63c` | `e2731aa47feba3c65760c40986fe087378b5b848df847b157af4282ba9e74c8e` |
 | B2_seed42 | `2df6d425168748865b9b152e4bbd6389b385f2d038dc22236bf0ef53347b006e` | `6429e75df6160399d840bb8356c18ebc27711c8432f23477a37019aa46b62307` |
 
+## P (seed 42, full run)
+
+`run_matrix.py --configs P --seeds 42 --set data.num_workers=2`: λ 4, gate balance weight β 0.25 (decisions.md 2026-11-30),
+25 epochs, batch 32, AMP, RTX 2050. Trained and evaluated at `f4b8816` with a clean tree (`git_dirty` and `code_dirty`
+false).
+
+**Training health:** no NaN, warnings or restarts.
+- Peak GPU memory 0.95 GiB; about 316 train img/s; 283 s per epoch; 1.97 GPU-hours.
+- The logged loss at the last epoch is CE + 4 × JS + 0.25 × balance = 0.0146 + 4 × 0.0027 + 0.25 × 0.0076 = 0.0272.
+  The balance term ends at about 13 % of the CE term, so it does not dominate late in training.
+- The best epoch is the last one (25 of 25), as for B1 and B2.
+
+**The gate stays healthy for all 25 epochs** (`scripts/gate_health.py --run runs/P_seed42`, val):
+
+| | P pilot, 3 epochs | P, 25 epochs |
+| --- | --- | --- |
+| Mean gate l2 / l3 / l4 | 0.16 / 0.22 / 0.62 | 0.30 / 0.33 / 0.38 |
+| gate_mi (input conditioning; 0 = same gate for every image) | 0.11 | 0.22 |
+| Images with max gate > 0.9 | 0.1 % | 5.1 % |
+| Mean clean-to-corrupted shift (max condition) | 0.036 (0.067) | 0.032 (0.068) |
+
+- The batch-mean gate moved towards uniform, but per image the gate became *more* input-dependent (gate_mi doubled), so it
+  did not drift into a flat, unconditioned gate.
+- Under corruption the gate moves weight to layer4, more at higher severity: +0.014 / +0.047 / +0.055 at noise L3 /
+  blur L3 / JPEG L3.
+- Agreement (leave-one-out): l3 ≈ 0.25 and l4 ≈ 0.30 are clearly away from 0; l2 stays near 0 (−0.03 clean,
+  −0.06 at JPEG L3). Differences between conditions are small (protocol §5 check: passes for l3/l4, weak).
+
+Val results (`eval_val.json`):
+
+| Run | Clean acc | Seen acc | Selection | Noise L1 / L2 / L3 | Blur L1 / L2 / L3 | JPEG L1 / L2 / L3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| B2 (λ = 4) | 96.01 | 94.93 | 95.47 | 95.92 / 95.78 / 95.65 | 95.58 / 95.16 / 93.73 | 95.46 / 94.58 / 92.53 |
+| P | 95.97 | 95.05 | 95.51 | 95.82 / 96.00 / 95.70 | 95.71 / 95.71 / 94.04 | 95.39 / 94.66 / 92.39 |
+
+- **P ties B2 on val at seed 42.** Pooled over the 56,664 seen predictions, P is right where B2 is wrong 962 times and the
+  reverse 896 times. Per condition the difference is −0.14 to +0.56 pp. The largest is blur L2 (120 vs 85, exact McNemar
+  p = 0.017 uncorrected), which is not significant after correcting for 10 conditions.
+- As expected from finding 3 above, seen val cannot separate the models. H1 (P vs B2 on unseen families) needs the test
+  split after the freeze.
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+| --- | --- | --- |
+| P_seed42 | `8b0dec4b79ffd193f86d46f41582a3bb256a87641717c43bae32feeba6d227cd` | `b82c802aa4a7788a4dd5bea5d953482ac33fd5117fe4a5a6ad908edc489d256b` |
+
+Both are in `DL-261/rgmfa-runs` (uploaded 30/11, hashes checked there).
+
 ## Next
 
-- Phase 3 acceptance: B0, B1 and B2 have val results. P is missing.
-- P full run (25 epochs): after TV1's decision, so the pilot checkpoint reflects the method that will be frozen.
-- TV1's proposed fix (uniform gate initialisation plus a 0.05 gate floor) should be checked with the 3-epoch pilot.
-  - The gate already starts near uniform (mean [0.31, 0.34, 0.35] on 64 val images at initialisation), so the
-    initialisation alone changes little.
-  - A floor makes entropy and "max gate > 0.9" pass by construction. Measure instead:
-    - the gate mass above the floor;
-    - how much the gate varies per image;
-    - the clean-to-corrupted shift.
-- Phase 4 (plan): λ grid on B2 (1, 12), A0/A1/A2 ablation runs, freeze.
+- Phase 3 acceptance: B0, B1, B2 and P have val results.
+- Training moves to molab (`scripts/molab/README.md`; 96 GB Blackwell GPU). **Every run compared in the paper is
+  trained there** (decisions.md 2026-11-30); the laptop runs above stay as pilots.
+- First molab job, seed 42, stored under `molab/` in `DL-261/rgmfa-runs`: the λ grid on B2 (λ = 4, 1, 12), then B0 and
+  B1, which do not depend on λ. The molab λ = 4 run against this laptop's B2_seed42 shows how much the platform alone
+  moves the numbers.
+- Then A1, A2 and P with the chosen λ, and seeds 123 and 2026. If λ ≠ 4, P seed 42 is trained again at that λ anyway.
+- To settle when the first molab runs return: how they replace the laptop pilots under `runs/<run>/` and in
+  `experiments/index.csv` (the run IDs are the same).
+- Phase 4 (plan): A0/A1/A2 ablation runs, seeds 123 and 2026, freeze.

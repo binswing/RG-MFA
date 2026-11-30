@@ -9,6 +9,8 @@ data/raw/
 runs/**/*.npz
 runs/**/tb/
 phase2_cpu_runs/
+# downloaded molab notebooks (scripts/molab/README.md)
+scripts/molab/result/
 
 # --- python ---
 __pycache__/

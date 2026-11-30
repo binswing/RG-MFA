@@ -12,7 +12,7 @@ A1c_seed42,A1c,42,optional,optional_control,configs/experiments/A1c_concat.yaml,
 A2_seed42,A2,42,planned,core,configs/experiments/A2_gate.yaml,,,,,,,,,,
 A2_seed123,A2,123,planned,core,configs/experiments/A2_gate.yaml,,,,,,,,,,
 A2_seed2026,A2,2026,planned,core,configs/experiments/A2_gate.yaml,,,,,,,,,,
-P_seed42,P,42,planned,core,configs/experiments/P_rgmfa.yaml,,,,,,,,,,
+P_seed42,P,42,val_done,core,configs/experiments/P_rgmfa.yaml,runs/P_seed42/best.pt,0.955068,5bdc98407e2281d4fa09309c830e90780dd37d51da5d98b491b741589c80bf67,04c20658185a56014a291662c237a32aeec909d23d7a3566908fdc89cb8012b1,59f16f046008251a400d1d3b9eb20829d93298378f3b2a827b0421e6a495f4df,f4b88166174ed2c481b6f65e632995085191d742,RTX 2050 4GB laptop; AMP; batch 32; 2 workers,1.969,runs/P_seed42/eval_val.json,"lambda 4.0, gate_balance_weight 0.25; suite v2; best epoch 25 of 25 (meta.json best_epoch 24, counted from 0); evaluated at f4b8816, clean tree; gate healthy (gate_health: mean gate .295/.327/.378, gate_mi 0.224); best.pt sha256 8b0dec4b79ffd193f86d46f41582a3bb256a87641717c43bae32feeba6d227cd (in DL-261/rgmfa-runs, with predictions_val.npz)"
 P_seed123,P,123,planned,core,configs/experiments/P_rgmfa.yaml,,,,,,,,,,
 P_seed2026,P,2026,planned,core,configs/experiments/P_rgmfa.yaml,,,,,,,,,,
 X_seed42,X,42,optional,optional_control,configs/experiments/X_augmix.yaml,,,,,,,,,,
