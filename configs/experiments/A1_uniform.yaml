@@ -1,4 +1,4 @@
 _base_: ../base.yaml
 name: A1            # uniform mean of h2, h3, h4
 model: {fusion: uniform}
-train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 4.0}
+train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 1.0}

@@ -94,7 +94,7 @@ def test_two_view_js_run_resumes_to_the_same_weights(mini, tmp_path, monkeypatch
     assert [r["epoch"] for r in rows] == ["0", "1"] and float(rows[0]["train_js"]) > 0
     assert rows[0]["train_gate_bal"] == ""                                     # B2 has no gate
     with pytest.raises(ValueError, match="different config"):
-        T.train(config(mini, "B2_aug_js.yaml", "train.consistency_lambda=1.0"), 7, tmp_path / "resumed")
+        T.train(config(mini, "B2_aug_js.yaml", "train.consistency_lambda=12.0"), 7, tmp_path / "resumed")
 
 
 def test_p_logs_gates_and_agreement(mini, tmp_path):

@@ -6,6 +6,9 @@
   and P; A1 and A2 ready for ablation (TV1).
 - All runs use the code of master `4b84401` (B2 trained at `94438bc`, which adds no code), with clean trees, suite v2 and
   `train_seen.yaml` v3. Their `meta.json` records both config hashes.
+- **01/12: these laptop runs are pilots now.** Every run compared in the paper is trained on molab (decisions.md
+  2026-11-30), so their folders were renamed `runs/<Model>_laptop_seed42/` (B0, B1, B2, P); the names below are the
+  old ones. Their checkpoints stay at the top level of `DL-261/rgmfa-runs`. See "molab job 01" at the end.
 
 ## P gate pilot (3 epochs): the gate collapses to layer4 immediately
 
@@ -157,15 +160,79 @@ Val results (`eval_val.json`):
 
 Both are in `DL-261/rgmfa-runs` (uploaded 30/11, hashes checked there).
 
+## molab job 01 (seed 42): the λ grid, B0 and B1
+
+Notebook `scripts/molab/README.md`, 30/11. Every check in cell 4 passed:
+- the install kept molab's torch 2.11.0+cu130, with Pillow, OpenCV and numpy as locked;
+- every image matched the committed manifest;
+- the suite v2 fingerprint equals the laptops' `43fa43b7…cdcd332`;
+- the test suite passed;
+- ResNet-18 under AMP ran at 4,694 img/s on the model alone (laptop 396).
+
+B2 λ = 1 and λ = 12 were trained at `b324491`; B2 λ = 4, B0 and B1 at `ac61c3d`. Between the two commits only
+`run_matrix.py`, `check_env.py`, tests and READMEs changed. All five runs used clean trees and are stored under
+`molab/<run>/` in `DL-261/rgmfa-runs`. The first attempt trained only λ = 1 and λ = 12: the clone's `runs/` held the
+laptop runs' committed files, and `train.py` refuses a folder that already holds a run. PR #17 fixed it: molab now
+trains into `/tmp/rgmfa-runs`, and a failed run no longer stops the matrix.
+
+**Speed.** One epoch takes 43 s for B0 and 67–70 s for the two-view models, including the per-epoch validation on
+62,960 images. One run takes 0.31 GPU-hours (B0) or 0.46–0.48 (two-view); the laptop needed 1.8–2.0. Data loading now
+limits training, not the GPU.
+
+**Val results** (fp32 `evaluate.py` on `best.pt`):
+
+| Run | Clean | Seen | Selection | Best epoch |
+|---|---|---|---|---|
+| B0_seed42 | 95.73 | 75.53 | 85.63 | 16 |
+| B1_seed42 | 95.98 | 94.85 | 95.42 | 25 |
+| B2_lam1_seed42 | 96.22 | 95.04 | **95.63** | 22 |
+| B2_lam4_seed42 | 95.76 | 94.91 | 95.33 | 23 |
+| B2_lam12_seed42 | 95.41 | 94.57 | 94.99 | 25 |
+
+**λ = 1 is chosen** (protocol §4, decisions.md 2026-12-01). The paired counts below give the images the first run gets
+right and the second gets wrong, then the reverse, with an exact McNemar test. The seen counts pool 9 conditions over
+the same 6,296 images, so their p-values are optimistic.
+
+| Pair | Clean | Seen |
+|---|---|---|
+| λ = 1 vs λ = 4 | 77 / 48, p 0.012 | 770 / 696, p 0.057 |
+| λ = 4 vs λ = 12 | 86 / 64, p 0.086 | 892 / 697, p 1e-6 |
+| λ = 1 vs λ = 12 | 122 / 71, p 0.0003 | 1064 / 795, p 5e-10 |
+| B2 λ = 1 vs B1 | 59 / 44, p 0.17 | 670 / 562, p 0.002 |
+| B2 λ = 4 vs B1 | 60 / 74, p 0.26 | 810 / 776, p 0.41 |
+
+- λ = 1 beats λ = 4 by 0.30 pp: under the 0.5 pp noise floor of §5, but §4 takes the best value.
+- The consistency term helps a little at λ = 1 and not at λ = 4. λ = 12 costs clean accuracy (−0.81 pp against λ = 1)
+  and is ahead only at the hardest levels (blur L3 93.76 vs 93.55, JPEG L3 92.77 vs 92.26).
+
+**Platform.** molab against laptop, same config and seed:
+
+| Run | Laptop | molab | Δ selection | Clean, molab / laptop right | Seen, molab / laptop right | Same predictions |
+|---|---|---|---|---|---|---|
+| B2 λ = 4 | 95.47 | 95.33 | −0.14 | 66 / 82, p 0.22 | 852 / 864, p 0.79 | 96.6 % |
+| B1 | 95.64 | 95.42 | −0.23 | 57 / 81, p 0.05 | 838 / 878, p 0.35 | 96.6 % |
+
+Seen accuracy is the same on both machines. Clean accuracy is 0.25–0.4 pp lower on molab for B0, B1 and B2. With one
+run per machine this cannot be told apart from run-to-run noise: training is not bit-deterministic (`cudnn.benchmark`
+off, no deterministic mode). The new `B2_seed42` (λ = 1) against `B2_lam1_seed42` measures that noise on one machine.
+B0 is not a platform check: the laptop B0 checkpoint was selected under suite v1 (epoch 25), the molab one under v2
+(epoch 16). B0's seen accuracy swings by several pp between epochs, because it never trains on corruption.
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+|---|---|---|
+| B0_seed42 | `12dcb09e5b825831646d4e27392870bcea5ee2f98d56accba77e3cfa00d5dfd4` | `74abf2118bca041385ac2093c77c3f84ae043a9b0618ca772fa8b6125dc92373` |
+| B1_seed42 | `a10ed51525defee6cfc963d8833006b332facb0cae842c208aade6d4506671e6` | `82dc6880f2d7d489bdbd11ba5b14ca7bdf89405e2e5a9ac93fa2c4552d21f581` |
+| B2_lam1_seed42 | `fa171c70722801c410c5506265a5b27a86dcfd8cd968d6be26b41896fbebe493` | `94784b7b550194fc7a1e8c9b61d08d31c457911de978cb08ebad5fca26b7d4d0` |
+| B2_lam4_seed42 | `f143179cc71d699f2e9e089f9a2ca7211e8bb57fa59b26b69093ed497ec12771` | `f57beb673fa6c01b569635a50e3bffbcc9378d55883b20c3ec5cdd065e90cfba` |
+| B2_lam12_seed42 | `e3d6206420874970b360eb8a9fba31d8874870f42200166831d9eccf0ddf69ae` | `ffca3587cf29945b4618f80ed8c3eef6edd0240b53b2a9370ad6dcdeb9bfc7ec` |
+
+`B2_lam4_seed42` was trained as `B2_seed42` while λ = 4 was the config default. It was renamed in the repo and in
+`DL-261/rgmfa-runs` on 01/12, so its files still say `B2_seed42`.
+
 ## Next
 
-- Phase 3 acceptance: B0, B1, B2 and P have val results.
-- Training moves to molab (`scripts/molab/README.md`; 96 GB Blackwell GPU). **Every run compared in the paper is
-  trained there** (decisions.md 2026-11-30); the laptop runs above stay as pilots.
-- First molab job, seed 42, stored under `molab/` in `DL-261/rgmfa-runs`: the λ grid on B2 (λ = 4, 1, 12), then B0 and
-  B1, which do not depend on λ. The molab λ = 4 run against this laptop's B2_seed42 shows how much the platform alone
-  moves the numbers.
-- Then A1, A2 and P with the chosen λ, and seeds 123 and 2026. If λ ≠ 4, P seed 42 is trained again at that λ anyway.
-- To settle when the first molab runs return: how they replace the laptop pilots under `runs/<run>/` and in
-  `experiments/index.csv` (the run IDs are the same).
-- Phase 4 (plan): A0/A1/A2 ablation runs, seeds 123 and 2026, freeze.
+- molab job 02, seed 42, λ = 1: B2 (the main `B2_seed42`), A1, A2 and P, about 2 hours.
+- β = 0.25 was chosen on pilots at λ = 4. Before seeds 123 and 2026, check P's and A2's gate at λ = 1 with
+  `scripts/gate_health.py`.
+- molab job 03: B2, A2 and P with seeds 123 and 2026, about 3 hours.
+- Phase 4 (plan): A0/A1/A2 ablation runs, freeze.

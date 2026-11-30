@@ -1,18 +1,18 @@
 {
-  "time_utc": "2026-11-26T12:29:59+00:00",
-  "git_commit": "61f367b2fb795f932049ea831e3795cebb378995",
-  "git_dirty": true,
-  "python": "3.14.7",
-  "os": "Windows-11-10.0.26200-SP0",
-  "cpu_count": 12,
-  "torch": "2.14.1+cu126",
-  "torchvision": "0.29.1+cu126",
-  "cuda": "12.6",
-  "cudnn": 91002,
-  "gpu": "NVIDIA GeForce RTX 2050",
-  "gpu_mem_total_gb": 4.0,
-  "gpu_mem_free_gb": 3.16,
-  "gpu_capability": "8.6",
+  "time_utc": "2026-11-30T16:32:11+00:00",
+  "git_commit": "ac61c3d03be503e8c3ce817239f65b7827860d94",
+  "git_dirty": false,
+  "python": "3.13.11",
+  "os": "Linux-4.19.0-gvisor-x86_64-with-glibc2.41",
+  "cpu_count": 20,
+  "torch": "2.11.0+cu130",
+  "torchvision": "0.26.0+cu130",
+  "cuda": "13.0",
+  "cudnn": 91900,
+  "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "gpu_mem_total_gb": 94.97,
+  "gpu_mem_free_gb": 94.36,
+  "gpu_capability": "12.0",
   "gpu_count": 1,
   "packages": {
     "numpy": "2.5.4",
@@ -25,20 +25,22 @@
   "split_manifest_sha256": "8623eb0073ba0a5084d6d51ea51853bc3a0d873582343e954718b165505da31e",
   "eval_suite": {
     "path": "configs/corruptions/eval_suite.yaml",
-    "version": 1,
-    "fingerprint": null
+    "version": 2,
+    "fingerprint": null,
+    "sha256": "5bdc98407e2281d4fa09309c830e90780dd37d51da5d98b491b741589c80bf67"
   },
   "run_id": "B0_seed42",
   "seed": 42,
-  "config_path": "E:/DL/assignment/RG-MFA/configs/experiments/B0_resnet18.yaml",
+  "config_path": "/tmp/RG-MFA/configs/experiments/B0_resnet18.yaml",
   "overrides": [
-    "data.num_workers=2"
+    "data.root=/tmp/rgmfa-data/NWPU-RESISC45",
+    "data.num_workers=16"
   ],
   "variant": null,
-  "train_seconds": 6628.3,
+  "train_seconds": 1102.3,
   "epochs_done": 25,
-  "best_epoch": 24,
-  "best_selection": 0.8297243399689398,
-  "finished_utc": "2026-11-26T14:20:32+00:00",
-  "gpu_hours": 1.841
+  "best_epoch": 15,
+  "best_selection": 0.8561697021036283,
+  "finished_utc": "2026-11-30T16:50:37+00:00",
+  "gpu_hours": 0.306
 }

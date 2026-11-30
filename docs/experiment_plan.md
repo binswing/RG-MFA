@@ -77,12 +77,12 @@ repeat B2, A2 and P with seeds 123 and 2026. Register missing/failed runs with a
 
 Run directories are named after the config's `name`: `<Model>_seed<N>` for the main matrix
 (`X_seed42` for the AugMix baseline). Variants of a model are `<Model>_<variant>_seed<N>`, for
-example the λ grid `B2_lam1_seed42` and `B2_lam12_seed42` (λ = 4, the config default, is
-`B2_seed42` itself) or a data-fraction run `P_frac25_seed42`. The report generator lists
+example the λ grid `B2_lam1_seed42`, `B2_lam4_seed42` and `B2_lam12_seed42`, a data-fraction run
+`P_frac25_seed42`, or the laptop pilots `B0_laptop_seed42` … `P_laptop_seed42`. The report generator lists
 variants in `tables/variant_runs.csv` and keeps them out of the main tables, statistics and
-figures. Any other directory name holding an evaluation is an error. If λ ≠ 4 is chosen,
-record it in `docs/decisions.md`, set it in the B2/A0–P configs, rename the λ = 4 folder to
-`B2_lam4_seed42` and train a new `B2_seed42`.
+figures. Any other directory name holding an evaluation is an error. λ = 1 was chosen on 01/12
+(decisions.md): it is set in the B2/A0–P configs, the λ = 4 run (trained as `B2_seed42` while 4 was
+the config default) was renamed `B2_lam4_seed42`, and a new `B2_seed42` is trained at λ = 1.
 
 Score checkpoints with `scripts/evaluate.py --checkpoint`. A predictions CSV is used only
 when passed with `--predictions`. Its report has no checkpoint hash, and the final test report

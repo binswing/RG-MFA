@@ -1,5 +1,5 @@
 _base_: ../base.yaml
 name: P             # proposed: gate from [h2;h3;h4; a2;a3;a4]
 model: {fusion: agreement_gate, agreement: leave_one_out}
-train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 4.0,
+train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 1.0,
         gate_balance_weight: 0.25}   # same as A2 (decisions.md 2026-11-30); without it the gate collapses to layer4
