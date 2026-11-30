@@ -73,6 +73,7 @@ Why unseen is primary: the seen families are in the training distribution of eve
 - Checkpoint: best epoch by `mean(clean val acc, seen-corrupted val acc)`.
 - Unseen families are **not evaluated on any split before the design freeze**.
 - λ: grid {1, 4, 12} on B2 (seed 42) using the same metric; the chosen λ is reused for A0, A1, A1c, A2 and P.
+  Chosen: **λ = 1** (decisions.md, 01/12; grid run on molab).
 - Head hyperparameters (latent 128, gate hidden 128) stay fixed. If anything is tuned, A2 and P get the same budget.
 - Gate balance weight β = 0.25 for both A2 and P (decisions.md, 30/11). β was chosen on 3-epoch val pilots by gate
   health (`scripts/gate_health.py`), not by P's accuracy. Without it, the gate collapses onto layer4.

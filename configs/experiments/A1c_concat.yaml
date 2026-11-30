@@ -2,4 +2,4 @@ _base_: ../base.yaml
 name: A1c           # OPTIONAL control: concat [h2;h3;h4] -> classifier (learned but NOT input-conditioned).
 # Reviewers' first question for any gate: "is it better than just concatenating?"
 model: {fusion: concat}
-train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 4.0}
+train: {two_view: true, corruption: configs/corruptions/train_seen.yaml, consistency_lambda: 1.0}

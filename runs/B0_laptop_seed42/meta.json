@@ -1,0 +1,44 @@
+{
+  "time_utc": "2026-11-26T12:29:59+00:00",
+  "git_commit": "61f367b2fb795f932049ea831e3795cebb378995",
+  "git_dirty": true,
+  "python": "3.14.7",
+  "os": "Windows-11-10.0.26200-SP0",
+  "cpu_count": 12,
+  "torch": "2.14.1+cu126",
+  "torchvision": "0.29.1+cu126",
+  "cuda": "12.6",
+  "cudnn": 91002,
+  "gpu": "NVIDIA GeForce RTX 2050",
+  "gpu_mem_total_gb": 4.0,
+  "gpu_mem_free_gb": 3.16,
+  "gpu_capability": "8.6",
+  "gpu_count": 1,
+  "packages": {
+    "numpy": "2.5.4",
+    "pillow": "13.0.0",
+    "opencv-python-headless": "5.0.0.93",
+    "scikit-learn": "1.9.1",
+    "scikit-image": "0.26.0",
+    "pyyaml": "6.0.3"
+  },
+  "split_manifest_sha256": "8623eb0073ba0a5084d6d51ea51853bc3a0d873582343e954718b165505da31e",
+  "eval_suite": {
+    "path": "configs/corruptions/eval_suite.yaml",
+    "version": 1,
+    "fingerprint": null
+  },
+  "run_id": "B0_seed42",
+  "seed": 42,
+  "config_path": "E:/DL/assignment/RG-MFA/configs/experiments/B0_resnet18.yaml",
+  "overrides": [
+    "data.num_workers=2"
+  ],
+  "variant": null,
+  "train_seconds": 6628.3,
+  "epochs_done": 25,
+  "best_epoch": 24,
+  "best_selection": 0.8297243399689398,
+  "finished_utc": "2026-11-26T14:20:32+00:00",
+  "gpu_hours": 1.841
+}
