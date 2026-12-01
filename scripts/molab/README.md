@@ -117,17 +117,17 @@ else:
 ```
 
 ```python
-# cell 5: the current task. Now (job 02b): the test suite (about 1 minute), then one background job with seed 42 and
-# lambda = 1 (decisions.md 2026-12-01): B2, A1, A2 and P, about 2 hours. (Job 02 trained them at lambda = 4, the old
-# code; they are kept as variants.) Each run is stored on Hugging Face under molab/ as soon as it is evaluated.
+# cell 5: the current task. Now (job 03): the test suite (about 1 minute), then one background job of about 3.5 hours:
+# B2, A2 and P with seeds 123 and 2026 (three seeds for the core models), then A0 with seed 42 (the control with
+# A1's projection head on layer4 only). Each run is stored on Hugging Face under molab/ as soon as it is evaluated.
 # Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell again: the stored runs
-# are skipped. When it has ended, download the notebook as 02b_seed42_b2_a1_a2_p.ipynb.
+# are skipped. When it has ended, download the notebook as 03_seeds_b2_a2_p_a0.ipynb.
 # The job starts only on the code of origin/master. It trains into a folder of its own outside the clone, so neither
 # the clone's runs/ nor a run left by an earlier job in this session is taken for one of its runs.
-JOB_ID = "02b"
+JOB_ID = "03"
 TRAIN = (f"{PY} scripts/run_matrix.py --runs-dir /tmp/rgmfa-runs/{JOB_ID} --hf-repo DL-261/rgmfa-runs "
          f"--hf-prefix molab/ --set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
-JOB = f"{TRAIN} --configs B2 A1 A2 P --seeds 42"
+JOB = f"{TRAIN} --configs B2 A2 P --seeds 123 2026 && {TRAIN} --configs A0 --seeds 42"
 AT_MASTER = ('git fetch -q origin && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" '
              '&& git log -1 --format="training commit %h: %s"')
 if not DATA_OK:
@@ -173,6 +173,7 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
 | `01_seed42_lambda_b0_b1.ipynb` | first session: checks, test suite; seed 42: B2 with lambda 4, 1 and 12, then B0 and B1 (job name `seed42`) |
 | `02_seed42_b2_a1_a2_p.ipynb` | meant as seed 42 with lambda = 1: B2, A1, A2 and P (job name `train`, from here on). Its git pull had failed, so A1, A2 and P trained at lambda = 4 (kept as `A1/A2/P_lam4_seed42`), and job 01's lambda = 4 B2 was stored again as `B2_seed42` (deleted) |
 | `02b_seed42_b2_a1_a2_p.ipynb` | seed 42 with lambda = 1: B2, A1, A2 and P |
+| `03_seeds_b2_a2_p_a0.ipynb` | seeds 123 and 2026: B2, A2 and P; seed 42: A0 |
 
 ## When something fails
 
