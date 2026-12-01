@@ -293,8 +293,10 @@ exact McNemar test. The seen counts pool 9 conditions over the same images, so t
 - Every gap between models at one seed is under the 0.5 pp noise floor of §5. McNemar counts only the chance in which
   images are drawn, not the spread between seeds. Job 03 adds seeds 123 and 2026.
 - The projected multi-scale head loses on seen corruptions (A1 vs B2), learned weights win part of it back (A2 vs A1),
-  and the agreement signal adds nothing measurable at λ = 1, though it did at λ = 4 (P vs A2). A0, with A1's projection
-  head on layer4 only, separates the head from the multi-scale fusion (job 03).
+  and P vs A2 is level at λ = 1 and +0.19 pp at λ = 4. By the agreement check of protocol §5, neither says much about
+  the agreement cue itself: P's agreement values change by at most 0.017 between conditions at λ = 4, and by at most
+  0.033 at λ = 1 (job 03). A0, with A1's projection head on layer4 only, separates the head from the multi-scale fusion
+  (job 03).
 - λ was chosen on B2 alone (§4). Going from 4 to 1 raised B2's selection by 0.30 pp, A1's by 0.05, A2's by 0.18 and
   P's by −0.01. At λ = 4, P only ties B2, so the conclusion does not depend on λ, but the paper's limitations should
   say that λ was tuned on the baseline.
@@ -389,8 +391,11 @@ p-values are optimistic.
   hypothesis, that P beats B2, is not supported on validation. The experiment plan's ablation review says to document
   this as a negative finding; that review and the design freeze are for the team, and nothing is recorded in
   `decisions.md`.
-- **The agreement signal adds nothing measurable.** P is 0.01 pp ahead of A2 on average, with per-seed differences of
-  either sign. P varies least between seeds (SD 0.04, against 0.15 for B2) and ties B2 on the worst condition (92.10),
+- **P and A2 are level, and that says little about agreement.** P is 0.01 pp ahead of A2 on average, with per-seed
+  differences of either sign. The agreement check of protocol §5 (proposed) reads A2 vs P as a test of the agreement
+  cue only if P's agreement values have moved away from 0 after training and differ between conditions. They moved,
+  but hardly differ between conditions (gate health below), so A2 vs P is uninformative about agreement, not evidence
+  against it. P varies least between seeds (SD 0.04, against 0.15 for B2) and ties B2 on the worst condition (92.10),
   where A2 is 0.49 pp lower. With three seeds that is a hint, not a finding.
 - **A0 locates the loss at seed 42.** Of A1's 0.40 pp gap to B2, 0.26 pp comes with the projection head itself (A0 vs
   B2, seen p 2e-5) and 0.14 pp with uniform multi-scale fusion (A1 vs A0). A learned gate, with or without the
@@ -408,9 +413,10 @@ p-values are optimistic.
 | P_seed2026 | .304 / .327 / .368 | 0.260 | 0.835 | 9.2 % | 0.057 |
 
 All six gates are input-conditioned (gate_mi 0.19–0.26) and none collapses. Under corruption they all move weight to
-layer4, by about the same amount with or without the agreement inputs. Those inputs hardly respond to corruption: P's
-mean agreement per scale changes by at most 0.016, 0.033 and 0.011 (seeds 42, 123 and 2026) between clean and any seen
-condition. That fits P matching A2.
+layer4, by about the same amount with or without the agreement inputs. P's agreement values have moved away from
+their start near 0: on clean images they are −0.025 to −0.107 (layer2), 0.215 to 0.254 (layer3) and 0.281 to 0.308
+(layer4) over the three seeds. But they hardly respond to corruption: the mean per scale changes by at most 0.016,
+0.033 and 0.011 (seeds 42, 123 and 2026) between clean and any seen condition.
 
 | Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
 |---|---|---|
