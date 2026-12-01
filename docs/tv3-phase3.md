@@ -399,7 +399,8 @@ p-values are optimistic.
   where A2 is 0.49 pp lower. With three seeds that is a hint, not a finding.
 - **A0 locates the loss at seed 42.** Of A1's 0.40 pp gap to B2, 0.26 pp comes with the projection head itself (A0 vs
   B2, seen p 2e-5) and 0.14 pp with uniform multi-scale fusion (A1 vs A0). A learned gate, with or without the
-  agreement inputs, brings A2 and P back to A0 (−0.04 each), not above it. A0 has one seed.
+  agreement inputs, brings A2 and P back to A0 (−0.04 each), not above it. A0 has one seed. Three seeds (job 04)
+  confirm only the cost of the head.
 
 **Gate health** (`scripts/gate_health.py`, val; shift = half the L1 distance between an image's corrupted and clean gate):
 
@@ -428,9 +429,105 @@ their start near 0: on clean images they are −0.025 to −0.107 (layer2), 0.21
 | P_seed2026 | `eff655bf230690b40589e3004b57355343d8eb4917479377f184ac97d8dfae08` | `e03371a64292b383382b8ee171380258187b4cfcc3c1a925d467ff0b5e5755d8` |
 | A0_seed42 | `0d85cb0f219a1a6e83f4fa8fec704de0646007ad521c8f550d606558fdb2b751` | `d3c553c6244278344714dce56752ddd89015edaf4dba8956099ffa880451bac2` |
 
+## molab job 04: seeds 123 and 2026 for B1, A1, A0 and B0
+
+**Why.** After job 03, B2, A2 and P had three seeds, and B0, B1, A1 and A0 had one. The seed-42 steps between them
+(B1 → B2 +0.21, B2 → A0 −0.26, A0 → A1 −0.14, A1 → A2 +0.10 pp) were no larger than the spread between seeds that job 03
+measured (P vs B2 from −0.31 to +0.07), so they could not be read. Job 04 gives every model seeds 42, 123 and 2026, with
+the same configs, nothing tuned and validation only. The experiment plan had given extra seeds to B2, A2 and P only;
+these were added after job 03, and the registry marks them `seed_extension`.
+
+**Run.** Trained and evaluated at `634ec53` (master after PR #21), clean tree, in 212 minutes for the eight runs
+(0.46–0.47 GPU-hours each, 0.31 for B0). Each `config.yaml` equals master's config and the model's seed-42 config,
+apart from the seed and the machine keys. The seed-42 runs were trained at `ac61c3d` (B0, B1), `1dcaca1` (A1) and
+`d0031ae` (A0). From `ac61c3d` to `634ec53` only the λ lines of the other configs and a config-comparison helper that
+training does not use changed; from `1dcaca1` and `d0031ae`, nothing in `rgmfa/`, `configs/` or `scripts/train.py`. The
+hashes below match `DL-261/rgmfa-runs`.
+
+**Val results** (fp32 `evaluate.py` on `best.pt`). Worst seen is the lowest of the nine seen conditions: JPEG L3 for
+every run except `B0_seed42`, where it is blur L3 (54.45; JPEG L3 56.99).
+
+| Run | Clean | Seen | Selection | Worst seen | Best epoch |
+|---|---|---|---|---|---|
+| B1_seed123 | 96.05 | 94.76 | 95.40 | 91.55 | 25 |
+| B1_seed2026 | 96.06 | 94.82 | 95.44 | 91.60 | 23 |
+| A1_seed123 | 96.05 | 94.81 | 95.43 | 91.50 | 23 |
+| A1_seed2026 | 95.92 | 94.56 | 95.24 | 91.31 | 22 |
+| A0_seed123 | 95.82 | 94.71 | 95.27 | 91.85 | 24 |
+| A0_seed2026 | 95.70 | 94.70 | 95.20 | 91.96 | 25 |
+| B0_seed123 | 95.90 | 75.87 | 85.89 | 51.70 | 25 |
+| B0_seed2026 | 96.19 | 74.42 | 85.30 | 52.72 | 19 |
+
+**All seven models, three seeds** (mean ± sample SD). `aggregate_results.py` gives the same clean, seen and selection
+numbers in `main_results.csv`, and the same deltas in `ablation.csv`.
+
+| Model | Selection | Clean | Seen | Worst seen | Selection at 42 / 123 / 2026 |
+|---|---|---|---|---|---|
+| B0 | 85.61 ± 0.29 | 95.94 ± 0.23 | 75.27 ± 0.76 | 52.95 ± 1.39 | 85.63 / 85.89 / 85.30 |
+| B1 | 95.42 ± 0.02 | 96.03 ± 0.04 | 94.81 ± 0.05 | 91.71 ± 0.24 | 95.42 / 95.40 / 95.44 |
+| B2 | 95.46 ± 0.15 | 96.02 ± 0.17 | 94.89 ± 0.13 | 92.10 ± 0.21 | 95.63 / 95.40 / 95.34 |
+| A0 | 95.28 ± 0.09 | 95.84 ± 0.16 | 94.71 ± 0.01 | 91.86 ± 0.10 | 95.37 / 95.27 / 95.20 |
+| A1 | 95.30 ± 0.11 | 95.97 ± 0.07 | 94.63 ± 0.15 | 91.31 ± 0.19 | 95.23 / 95.43 / 95.24 |
+| A2 | 95.35 ± 0.12 | 95.99 ± 0.15 | 94.70 ± 0.09 | 91.61 ± 0.26 | 95.33 / 95.47 / 95.24 |
+| P | 95.36 ± 0.04 | 95.97 ± 0.09 | 94.76 ± 0.04 | 92.10 ± 0.10 | 95.33 / 95.35 / 95.41 |
+
+**Ablation steps**, matched seeds. Δ is the later model minus the earlier one. The counts are images the later model
+gets right and the earlier one gets wrong, then the reverse, summed over the three seeds, with an exact McNemar test.
+They pool conditions and seeds over the same images, so the p-values are optimistic.
+
+| Step | Δ selection at 42 / 123 / 2026 | Mean ± SD | Clean, three seeds | Seen, three seeds |
+|---|---|---|---|---|
+| B0 → B1 (augmentation) | +9.79 / +9.52 / +10.14 | +9.81 ± 0.31 | 284 / 267, p 0.50 | 35338 / 2126, p < 1e-12 |
+| B1 → B2 (consistency loss) | +0.21 / 0.00 / −0.10 | +0.04 ± 0.16 | 155 / 156, p 1.00 | 1925 / 1788, p 0.03 |
+| B2 → A0 (projection head) | −0.26 / −0.14 / −0.14 | −0.18 ± 0.07 | 221 / 255, p 0.13 | 2588 / 2895, p 4e-5 |
+| A0 → A1 (multi-scale) | −0.14 / +0.16 / +0.04 | +0.02 ± 0.15 | 253 / 230, p 0.32 | 2916 / 3052, p 0.08 |
+| A1 → A2 (learned gate) | +0.10 / +0.05 / +0.01 | +0.05 ± 0.04 | 243 / 238, p 0.86 | 2933 / 2808, p 0.10 |
+| A2 → P (agreement) | 0.00 / −0.13 / +0.17 | +0.01 ± 0.15 | 217 / 222, p 0.85 | 2758 / 2669, p 0.23 |
+| B2 → P (full method) | −0.31 / −0.06 / +0.07 | −0.10 ± 0.19 | 234 / 245, p 0.65 | 2645 / 2874, p 0.002 |
+
+- **Augmentation is the only large effect** (+9.81 ± 0.31 pp).
+- **The consistency loss adds nothing measurable to the selection score:** +0.04 ± 0.16. Seed 42's +0.21 does not
+  replicate. B1 is the most stable model across seeds (SD 0.02).
+- **The projection head costs about 0.2 pp** (−0.18 ± 0.07), negative at all three seeds, but under the 0.5 pp noise
+  floor of §5.
+- **From A0 on, no step moves the selection score measurably:** multi-scale +0.02, learned gate +0.05, agreement
+  +0.01 pp. The seed-42 readings in the sections on jobs 02/02b and 03 (uniform fusion costs 0.14 pp, the learned gate
+  wins it back) were seed noise.
+- **B2 still leads**, and P is 0.10 pp behind it: the 128-d head costs 0.18 pp and the steps after it add back 0.08.
+  The ablation review and the design freeze are for the team; nothing is recorded in `decisions.md`.
+
+**Worst seen condition (JPEG L3), exploratory.** The same steps at the hardest seen condition, a secondary endpoint.
+Tests per condition are exploratory and not adjusted for multiplicity (experiment plan, "Final evidence").
+
+| Step | Δ JPEG L3 at 42 / 123 / 2026 | Mean | Counts, three seeds |
+|---|---|---|---|
+| B0 → B1 | +35.01 / +39.85 / +38.88 | +37.91 | 7393 / 232, p < 1e-12 |
+| B1 → B2 | +0.27 / +0.62 / +0.27 | +0.39 | 379 / 306, p 0.006 |
+| B2 → A0 | −0.49 / −0.32 / +0.10 | −0.24 | 462 / 507, p 0.16 |
+| A0 → A1 | −0.65 / −0.35 / −0.65 | −0.55 | 488 / 592, p 0.002 |
+| A1 → A2 | +0.67 / +0.24 / 0.00 | +0.30 | 528 / 471, p 0.08 |
+| A2 → P | +0.24 / +0.48 / +0.75 | +0.49 | 522 / 430, p 0.003 |
+| B2 → P | −0.24 / +0.05 / +0.19 | 0.00 | 510 / 510, p 1.00 |
+
+Besides augmentation, three steps have the same sign at all three seeds at JPEG L3: the consistency loss (+0.39 pp),
+uniform multi-scale fusion (−0.55) and agreement (+0.49). The learned gate and agreement add back more than uniform
+fusion loses (+0.79 against −0.55), and P ends level with B2. By the agreement check of §5, A2 vs P still does not test
+the agreement cue itself, because P's agreement values hardly differ between conditions (job 03).
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+|---|---|---|
+| B1_seed123 | `4289867158e87af5d4322b0c520130b2fd929db27124330fe0acfc20f521c0dc` | `ade79965b3f05a6d1e1f892232bbb60aaf8ff599b9a557f88df9cd4e6c857ac3` |
+| B1_seed2026 | `05bb2ac3ac983cad25bb17003adad83f0348c61ec58c9b507ace8f42d7577ab2` | `1dd354203a2acf779294b5c491f436fb0267fb3d1e249365a264082213232064` |
+| A1_seed123 | `ed7c9f1e527228b3fcd778f00408c3efe7fe3c66162d96a90a5b9f8b4fc1f34e` | `5c6492466603e44743e5ac83b5936d76f29b2a73bc5e1732da084083ddb5fd8e` |
+| A1_seed2026 | `16f580092177d718b7859c18b9672b9f6d3cbaa07f23a09d5965fdc8d83df883` | `40c5b1f06d4d0eeb6ddcd6427c3d4a561170651c80ded0af791a345469d8b199` |
+| A0_seed123 | `48bf28a1402d358a891dd70c06ed493fc3f383e3b9a695d35dd81090d969d141` | `a0a837b4adbe192d173285e171edf2706bf32bbc280bffdd1f9e72aef4264dd4` |
+| A0_seed2026 | `de243ff8835a51f72db1bb27f6b15c75a52797b6b4454530afa0a13c15b62e5a` | `0a75a8dc2b1f175508ffa7228e56f659e59cbdd8043b0d461a985aa1b885d280` |
+| B0_seed123 | `2d6477d6bc1dad48eeae0d557bc71057f613ce4d62b35e237507356ee8ff1cb2` | `32b88b7f0444e95e7377d65118a91518040772b41bca9f0287e03d968491316f` |
+| B0_seed2026 | `656b8ebd5aecf76e208e32cd18fd9191c0c0aaedf47c8ac7cb88ddfba3c2b8bb` | `f353a6f0d70eea70e2da33265163a664ed9dd5c37213a7fadd1f2a28343e231b` |
+
 ## Next
 
-- The team's ablation review on three seeds (experiment plan, "Pilot and ablation review") and the design freeze, both
-  recorded in `decisions.md` by the team.
+- The team's ablation review, now with seeds 42, 123 and 2026 for all seven models (experiment plan, "Pilot and
+  ablation review"), and the design freeze, both recorded in `decisions.md` by the team.
 - Optional before the freeze, if the team wants them: A1c and X at seed 42, one molab job.
 - After the freeze: the single test evaluation (protocol §6).
