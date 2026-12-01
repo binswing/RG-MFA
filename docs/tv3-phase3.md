@@ -325,8 +325,106 @@ at λ = 1 and 0.06 at λ = 4. β = 0.25, chosen at λ = 4, holds at λ = 1.
 | A2_lam4_seed42 | `f12f7cd6578af236cf77406a49b4e4bc8f2d11174b432d52e74133f0772bbbde` | `e8236f7dac3c80ad1ddf779bcda55b456c9fe3dd7737e3d7aba41fae1a7aa0c7` |
 | P_lam4_seed42 | `71a5972060bae64eee067e82dc906b02272938082b71de8c650f4a6c006f93fb` | `016e03d44eebe361b2a8269386689ae8fd6803a166b3f23cff0fbda58a7850ac` |
 
+## molab job 03: seeds 123 and 2026 for B2, A2 and P, and A0
+
+**Run.** Job 03 trained at `d0031ae` (master after PR #20), clean tree, λ = 1, 0.45–0.48 GPU-hours per run. It stopped
+after storing `B2_seed123`, `B2_seed2026` and `A2_seed123` (00:52–01:51 UTC on 01/12). Cell 5 ran again in a new
+session at 02:20 UTC: `run_matrix.py` found the three stored configs equal to the current ones, skipped those runs and
+trained `A2_seed2026`, `P_seed123`, `P_seed2026` and `A0_seed42`. For every run, `config.yaml` equals master's config
+apart from the machine keys, and the hashes below match `DL-261/rgmfa-runs`.
+
+**Val results** (fp32 `evaluate.py` on `best.pt`). Worst seen is JPEG L3 for every run.
+
+| Run | Clean | Seen | Selection | Worst seen | Best epoch |
+|---|---|---|---|---|---|
+| B2_seed123 | 95.97 | 94.84 | 95.40 | 92.17 | 25 |
+| B2_seed2026 | 95.89 | 94.79 | 95.34 | 91.87 | 25 |
+| A2_seed123 | 96.16 | 94.79 | 95.47 | 91.74 | 24 |
+| A2_seed2026 | 95.87 | 94.62 | 95.24 | 91.31 | 24 |
+| P_seed123 | 95.98 | 94.71 | 95.35 | 92.22 | 23 |
+| P_seed2026 | 96.05 | 94.77 | 95.41 | 92.06 | 25 |
+| A0_seed42 | 96.01 | 94.72 | 95.37 | 91.77 | 23 |
+
+**Three seeds** (mean ± sample SD over seeds 42, 123 and 2026). `aggregate_results.py` gives the same clean, seen and
+selection numbers in `main_results.csv`, and the same deltas in `ablation.csv`.
+
+| Model | Selection | Clean | Seen | Worst seen | Selection at 42 / 123 / 2026 |
+|---|---|---|---|---|---|
+| B2 | 95.46 ± 0.15 | 96.02 ± 0.17 | 94.89 ± 0.13 | 92.10 ± 0.21 | 95.63 / 95.40 / 95.34 |
+| A2 | 95.35 ± 0.12 | 95.99 ± 0.15 | 94.70 ± 0.09 | 91.61 ± 0.26 | 95.33 / 95.47 / 95.24 |
+| P | 95.36 ± 0.04 | 95.97 ± 0.09 | 94.76 ± 0.04 | 92.10 ± 0.10 | 95.33 / 95.35 / 95.41 |
+
+**Paired counts per seed**, as before: images the first run gets right and the second gets wrong, then the reverse,
+with an exact McNemar test. "All three" adds up the counts of the three seeds, and its Δ is the mean of the per-seed Δ
+with their SD. The seen counts pool 9 conditions, and "all three" also pools seeds, over the same images, so those
+p-values are optimistic.
+
+| Pair | Seed | Clean | Seen | Δ selection | Same predictions |
+|---|---|---|---|---|---|
+| P vs B2 | 42 | 69 / 91, p 0.10 | 837 / 985, p 0.0006 | −0.31 | 96.3 % |
+| P vs B2 | 123 | 77 / 76, p 1.00 | 877 / 949, p 0.10 | −0.06 | 96.4 % |
+| P vs B2 | 2026 | 88 / 78, p 0.48 | 931 / 940, p 0.85 | +0.07 | 96.3 % |
+| P vs B2 | all three | 234 / 245, p 0.65 | 2645 / 2874, p 0.002 | −0.10 (SD 0.19) | |
+| P vs A2 | 42 | 65 / 70, p 0.73 | 905 / 860, p 0.29 | 0.00 | 96.5 % |
+| P vs A2 | 123 | 66 / 77, p 0.40 | 861 / 907, p 0.28 | −0.13 | 96.4 % |
+| P vs A2 | 2026 | 86 / 75, p 0.43 | 992 / 902, p 0.04 | +0.17 | 96.3 % |
+| P vs A2 | all three | 217 / 222, p 0.85 | 2758 / 2669, p 0.23 | +0.01 (SD 0.15) | |
+| A2 vs B2 | 42 | 71 / 88, p 0.20 | 838 / 1031, p 9e-6 | −0.31 | 96.3 % |
+| A2 vs B2 | 123 | 74 / 62, p 0.35 | 879 / 905, p 0.55 | +0.07 | 96.5 % |
+| A2 vs B2 | 2026 | 76 / 77, p 1.00 | 887 / 986, p 0.02 | −0.10 | 96.3 % |
+| A2 vs B2 | all three | 221 / 227, p 0.81 | 2604 / 2922, p 2e-5 | −0.11 (SD 0.19) | |
+
+**A0 at seed 42** (A1's projection head on layer4 only):
+
+| Pair (seed 42) | Clean | Seen | Δ selection | Same predictions |
+|---|---|---|---|---|
+| A0 vs B2 | 67 / 80, p 0.32 | 803 / 984, p 2e-5 | −0.26 | 96.5 % |
+| A1 vs A0 | 77 / 82, p 0.75 | 958 / 1069, p 0.01 | −0.14 | 96.1 % |
+| A0 vs B1 | 75 / 73, p 0.93 | 896 / 969, p 0.10 | −0.05 | 96.4 % |
+| A2 vs A0 | 75 / 79, p 0.81 | 933 / 945, p 0.80 | −0.04 | 96.4 % |
+| P vs A0 | 75 / 84, p 0.53 | 928 / 895, p 0.45 | −0.04 | 96.3 % |
+
+- **B2 leads on three seeds.** P is 0.10 pp behind it on average (−0.31, −0.06 and +0.07 at the three seeds), and A2
+  0.11 pp. The gaps are under the 0.5 pp noise floor of §5 and no larger than the spread between seeds. So the main
+  hypothesis, that P beats B2, is not supported on validation. The experiment plan's ablation review says to document
+  this as a negative finding; that review and the design freeze are for the team, and nothing is recorded in
+  `decisions.md`.
+- **The agreement signal adds nothing measurable.** P is 0.01 pp ahead of A2 on average, with per-seed differences of
+  either sign. P varies least between seeds (SD 0.04, against 0.15 for B2) and ties B2 on the worst condition (92.10),
+  where A2 is 0.49 pp lower. With three seeds that is a hint, not a finding.
+- **A0 locates the loss at seed 42.** Of A1's 0.40 pp gap to B2, 0.26 pp comes with the projection head itself (A0 vs
+  B2, seen p 2e-5) and 0.14 pp with uniform multi-scale fusion (A1 vs A0). A learned gate, with or without the
+  agreement inputs, brings A2 and P back to A0 (−0.04 each), not above it. A0 has one seed.
+
+**Gate health** (`scripts/gate_health.py`, val; shift = half the L1 distance between an image's corrupted and clean gate):
+
+| Run | Mean gate l2 / l3 / l4 | gate_mi | Entropy | Max weight > 0.9 | Shift at JPEG L3 |
+|---|---|---|---|---|---|
+| A2_seed42 | .308 / .325 / .367 | 0.231 | 0.865 | 9.9 % | 0.057 |
+| A2_seed123 | .302 / .330 / .368 | 0.254 | 0.842 | 11.0 % | 0.056 |
+| A2_seed2026 | .307 / .324 / .369 | 0.210 | 0.885 | 7.1 % | 0.054 |
+| P_seed42 | .305 / .329 / .366 | 0.251 | 0.845 | 9.0 % | 0.057 |
+| P_seed123 | .304 / .325 / .372 | 0.193 | 0.902 | 4.2 % | 0.053 |
+| P_seed2026 | .304 / .327 / .368 | 0.260 | 0.835 | 9.2 % | 0.057 |
+
+All six gates are input-conditioned (gate_mi 0.19–0.26) and none collapses. Under corruption they all move weight to
+layer4, by about the same amount with or without the agreement inputs. Those inputs hardly respond to corruption: P's
+mean agreement per scale changes by at most 0.016, 0.033 and 0.011 (seeds 42, 123 and 2026) between clean and any seen
+condition. That fits P matching A2.
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+|---|---|---|
+| B2_seed123 | `2fb1aca85dfd713672ef68d3f5a1fd802c6dd09ffff297b9f276770ceeb057ac` | `fb24d21383d182fc82737df1f0d1fe8f89d92dbd84392c774da8ef19afe86eeb` |
+| B2_seed2026 | `48fbfd0161bcccb9c735abf900ad44b546264014bffd8dfb554d8ddf8de1ed57` | `424ea6f3b140125bd787680793df4a542728ffc89812ef21629bad131076dbf1` |
+| A2_seed123 | `c220971cf3c736b41a126d99d34d0142033184adc36e1baa54ad654352a053b6` | `897e5354f656651b45798ee3969dd63638eb50d64b96235a762c8de86c7f0c53` |
+| A2_seed2026 | `e20ab430548cc17065ee0c368566c42a0c90dfa54f257ad87d60e3687e9b4b84` | `753b9a2bac508a669a79c21c142e6be67be928d5eb911c87e504e4d3acf68807` |
+| P_seed123 | `7aa397a2288d2fff5fc36f954484c80e05723acfed905577351aa4569b6420d0` | `c9eccf36eb6a0d0ff5a9e292734390f77a1bf29a6c3ba81cea5e66b345531b75` |
+| P_seed2026 | `eff655bf230690b40589e3004b57355343d8eb4917479377f184ac97d8dfae08` | `e03371a64292b383382b8ee171380258187b4cfcc3c1a925d467ff0b5e5755d8` |
+| A0_seed42 | `0d85cb0f219a1a6e83f4fa8fec704de0646007ad521c8f550d606558fdb2b751` | `d3c553c6244278344714dce56752ddd89015edaf4dba8956099ffa880451bac2` |
+
 ## Next
 
-- molab job 03 (01/12): B2, A2 and P with seeds 123 and 2026, then A0 with seed 42, about 3.5 hours.
-- Then the team's ablation review on three seeds (experiment plan, "Pilot and ablation review") and the design freeze.
-- Phase 4 (plan): optional A1c and X, if time allows.
+- The team's ablation review on three seeds (experiment plan, "Pilot and ablation review") and the design freeze, both
+  recorded in `decisions.md` by the team.
+- Optional before the freeze, if the team wants them: A1c and X at seed 42, one molab job.
+- After the freeze: the single test evaluation (protocol §6).
