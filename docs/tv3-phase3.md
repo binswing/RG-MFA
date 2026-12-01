@@ -213,8 +213,10 @@ the same 6,296 images, so their p-values are optimistic.
 | B1 | 95.64 | 95.42 | −0.23 | 57 / 81, p 0.05 | 838 / 878, p 0.35 | 96.6 % |
 
 Seen accuracy is the same on both machines. Clean accuracy is 0.25–0.4 pp lower on molab for B0, B1 and B2. With one
-run per machine this cannot be told apart from run-to-run noise: training is not bit-deterministic (`cudnn.benchmark`
-off, no deterministic mode). The new `B2_seed42` (λ = 1) against `B2_lam1_seed42` measures that noise on one machine.
+run per machine this cannot be told apart from the spread between seeds. It is not noise within a machine: job 02b
+retrained `B2_lam1_seed42` and got the same weights bit for bit (next section). The gap comes from the machines: with 2
+or 16 DataLoader workers the training augmentations are drawn from different worker seeds, and the GPUs and torch builds
+round differently.
 B0 is not a platform check: the laptop B0 checkpoint was selected under suite v1 (epoch 25), the molab one under v2
 (epoch 16). B0's seen accuracy swings by several pp between epochs, because it never trains on corruption.
 
@@ -229,10 +231,102 @@ B0 is not a platform check: the laptop B0 checkpoint was selected under suite v1
 `B2_lam4_seed42` was trained as `B2_seed42` while λ = 4 was the config default. It was renamed in the repo and in
 `DL-261/rgmfa-runs` on 01/12, so its files still say `B2_seed42`.
 
+## molab jobs 02 and 02b (seed 42): A1, A2 and P
+
+**Job 02 trained the old code.** Its `git pull` (cell 2) failed. Job 01's first attempt had left `B2_lam1_seed42/` and
+`B2_lam12_seed42/` files in the clone's `runs/`, and the λ commit (`8a17f72`) tracks the same paths. Cell 5 did not
+check the pull, so the job ran at `ac61c3d`, where the configs still had λ = 4:
+- A1, A2 and P trained at λ = 4. They are kept as variants `A1_lam4_seed42`, `A2_lam4_seed42` and `P_lam4_seed42`
+  (renamed in `DL-261/rgmfa-runs` on 01/12, commit `832918a208`; the files inside still say `<Model>_seed42`).
+- `run_matrix.py` found job 01's λ = 4 run in `/tmp/rgmfa-runs/B2_seed42`, skipped it as finished and stored it again as
+  `molab/B2_seed42`, byte-identical to `molab/B2_lam4_seed42`. That copy was deleted.
+
+PR #19 (`1dcaca1`) fixed both. Cell 2 sets the clone to `origin/master`, and cell 5 starts only there and trains into a
+folder per job. `run_matrix.py` now skips a run, local or stored, only when its `config.yaml` matches the config it
+would train; otherwise the run fails with the settings that differ.
+
+**Job 02b** trained B2, A1, A2 and P at λ = 1 at `1dcaca1` (clean tree), 0.47–0.48 GPU-hours per run.
+
+**Reproducibility.** The new `B2_seed42` and job 01's `B2_lam1_seed42` share config, seed, machine and 16 workers.
+They were trained at `b324491` and `1dcaca1`, which do not differ in B2's training code. Their weights are
+bit-identical (122 tensors), and so are the training columns of `log.csv` and all 62,960 val predictions. `best.pt`
+differs only in the run name, the commit and the timing it records. So training on molab is deterministic for a given
+seed and worker count, although `cudnn.benchmark` is off and no deterministic mode is set. Different runs differ only
+through the seed, and against the laptop also through the machine.
+
+**Val results** (fp32 `evaluate.py` on `best.pt`). Worst seen is the lowest of the nine seen conditions; for every run
+it is JPEG L3.
+
+| Run | Clean | Seen | Selection | Worst seen | Best epoch |
+|---|---|---|---|---|---|
+| B1_seed42 | 95.98 | 94.85 | 95.42 | 91.99 | 25 |
+| B2_seed42 | 96.22 | 95.04 | **95.63** | 92.26 | 22 |
+| A1_seed42 | 95.93 | 94.53 | 95.23 | 91.12 | 25 |
+| A2_seed42 | 95.95 | 94.70 | 95.33 | 91.79 | 25 |
+| P_seed42 | 95.87 | 94.78 | 95.33 | 92.03 | 25 |
+| B2_lam4_seed42 | 95.76 | 94.91 | 95.33 | 92.69 | 23 |
+| A1_lam4_seed42 | 95.70 | 94.67 | 95.18 | 91.96 | 23 |
+| A2_lam4_seed42 | 95.68 | 94.60 | 95.14 | 92.52 | 24 |
+| P_lam4_seed42 | 95.81 | 94.86 | 95.34 | 92.46 | 25 |
+
+A2 and P have exactly the same selection score at λ = 1: P gets 5 fewer clean images right and 45 more seen ones.
+
+**Paired counts**, as for job 01: images the first run gets right and the second gets wrong, then the reverse, with an
+exact McNemar test. The seen counts pool 9 conditions over the same images, so their p-values are optimistic.
+
+| Pair | Clean | Seen | Δ selection | Same predictions |
+|---|---|---|---|---|
+| B2 vs B1 | 59 / 44, p 0.17 | 670 / 562, p 0.002 | +0.21 | 97.5 % |
+| A1 vs B2 | 81 / 99, p 0.20 | 834 / 1126, p 5e-11 | −0.40 | 96.1 % |
+| A2 vs A1 | 79 / 78, p 1.00 | 1010 / 911, p 0.025 | +0.10 | 96.2 % |
+| P vs A2 | 65 / 70, p 0.73 | 905 / 860, p 0.29 | 0.00 | 96.5 % |
+| P vs B2 | 69 / 91, p 0.097 | 837 / 985, p 0.0006 | −0.31 | 96.3 % |
+| P vs A1 | 75 / 79, p 0.81 | 1032 / 888, p 0.001 | +0.10 | 96.2 % |
+| A1 vs B2, λ = 4 | 77 / 81, p 0.81 | 906 / 1043, p 0.002 | −0.15 | 96.1 % |
+| A2 vs A1, λ = 4 | 76 / 77, p 1.00 | 950 / 987, p 0.41 | −0.04 | 96.2 % |
+| P vs A2, λ = 4 | 78 / 70, p 0.57 | 959 / 811, p 0.0005 | +0.19 | 96.5 % |
+| P vs B2, λ = 4 | 82 / 79, p 0.87 | 914 / 940, p 0.56 | 0.00 | 96.4 % |
+
+- **B2 leads at seed 42.** P is 0.31 pp behind it at λ = 1 and level with it at λ = 4. The experiment plan's ablation
+  review says to document such a negative finding and check the data and losses on validation. That is for the team
+  to decide; nothing is recorded in `decisions.md` yet.
+- Every gap between models at one seed is under the 0.5 pp noise floor of §5. McNemar counts only the chance in which
+  images are drawn, not the spread between seeds. Job 03 adds seeds 123 and 2026.
+- The projected multi-scale head loses on seen corruptions (A1 vs B2), learned weights win part of it back (A2 vs A1),
+  and the agreement signal adds nothing measurable at λ = 1, though it did at λ = 4 (P vs A2). A0, with A1's projection
+  head on layer4 only, separates the head from the multi-scale fusion (job 03).
+- λ was chosen on B2 alone (§4). Going from 4 to 1 raised B2's selection by 0.30 pp, A1's by 0.05, A2's by 0.18 and
+  P's by −0.01. At λ = 4, P only ties B2, so the conclusion does not depend on λ, but the paper's limitations should
+  say that λ was tuned on the baseline.
+
+**Gate health** (`scripts/gate_health.py`, val; shift = half the L1 distance between an image's corrupted and clean gate):
+
+| Run | Mean gate l2 / l3 / l4 | gate_mi | Entropy | Max weight > 0.9 | Shift at JPEG L3 |
+|---|---|---|---|---|---|
+| A2_seed42 (λ = 1) | .308 / .325 / .367 | 0.231 | 0.865 | 9.9 % | 0.057 |
+| P_seed42 (λ = 1) | .305 / .329 / .366 | 0.251 | 0.845 | 9.0 % | 0.057 |
+| A2_lam4_seed42 | .296 / .322 / .381 | 0.213 | 0.880 | 6.9 % | 0.073 |
+| P_lam4_seed42 | .297 / .322 / .381 | 0.247 | 0.846 | 7.4 % | 0.072 |
+| P laptop pilot (λ = 4) | .295 / .327 / .378 | 0.224 | 0.869 | 5.1 % | 0.068 |
+
+Neither gate collapses as in the 3-epoch pilot. Under corruption both move weight to layer4, by about 0.03 at JPEG L3
+at λ = 1 and 0.06 at λ = 4. β = 0.25, chosen at λ = 4, holds at λ = 1.
+
+**Platform, third check.** P at λ = 4, molab against the laptop pilot: selection −0.17 pp, clean 75 / 85 (p 0.48), seen
+888 / 992 (p 0.018), 96.3 % of predictions the same. As for B1 and B2, the molab run is slightly lower.
+
+| Run | `best.pt` sha256 | `predictions_val.npz` sha256 |
+|---|---|---|
+| B2_seed42 | `106e75d4448144c6e84f8282498f9cd10ab5fb5c69ff2e2665b10b4dfbd6d62c` | `94784b7b550194fc7a1e8c9b61d08d31c457911de978cb08ebad5fca26b7d4d0` |
+| A1_seed42 | `15466d27c32eeade6a453180b1d38e1e4026e221115a9df4feea4ff4667b7a0b` | `6b13ab7c47e7eae8327725d6027c7512879d36e19fe414e8a90d9460c46d36a7` |
+| A2_seed42 | `4be0be896b114481b425b36daa4af989807c76a6ab57b94dc673641a3140519d` | `614894fe14563daaec9bb1bcb64d324df52f33a61d7cd20a05af409bd47d5ab4` |
+| P_seed42 | `5a636e28d38e2a4563c844f1a262e2b2f46828cfeb6d9e9cc744b0efeceac555` | `88c740d557268e960975b10a44c323eb0ac60d697b47be5b7b29d7d5c97f69a9` |
+| A1_lam4_seed42 | `6548147865a9da666ab1c745117553eca5b5045dbd1639d22e1c2e7944297836` | `57b6c430a8348b0daad4b3387cc30eb00e15ecd5ee6d3cf3b09da76883540bd1` |
+| A2_lam4_seed42 | `f12f7cd6578af236cf77406a49b4e4bc8f2d11174b432d52e74133f0772bbbde` | `e8236f7dac3c80ad1ddf779bcda55b456c9fe3dd7737e3d7aba41fae1a7aa0c7` |
+| P_lam4_seed42 | `71a5972060bae64eee067e82dc906b02272938082b71de8c650f4a6c006f93fb` | `016e03d44eebe361b2a8269386689ae8fd6803a166b3f23cff0fbda58a7850ac` |
+
 ## Next
 
-- molab job 02, seed 42, λ = 1: B2 (the main `B2_seed42`), A1, A2 and P, about 2 hours.
-- β = 0.25 was chosen on pilots at λ = 4. Before seeds 123 and 2026, check P's and A2's gate at λ = 1 with
-  `scripts/gate_health.py`.
-- molab job 03: B2, A2 and P with seeds 123 and 2026, about 3 hours.
-- Phase 4 (plan): A0/A1/A2 ablation runs, freeze.
+- molab job 03 (01/12): B2, A2 and P with seeds 123 and 2026, then A0 with seed 42, about 3.5 hours.
+- Then the team's ablation review on three seeds (experiment plan, "Pilot and ablation review") and the design freeze.
+- Phase 4 (plan): optional A1c and X, if time allows.
