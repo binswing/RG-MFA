@@ -1,5 +1,5 @@
 seed,condition,level_idx,outcome,image_id,target,baseline_prediction,proposed_prediction
-42,gaussian_noise,0,recovered,airport/airport_452.jpg,airport,runway,airport
+42,gaussian_noise,0,recovered,airport/airport_302.jpg,airport,railway_station,airport
 42,gaussian_noise,0,regressed,airplane/airplane_410.jpg,airplane,airplane,basketball_court
 42,gaussian_noise,0,both_wrong,airplane/airplane_036.jpg,airplane,runway,runway
 42,gaussian_noise,1,recovered,airport/airport_452.jpg,airport,runway,airport

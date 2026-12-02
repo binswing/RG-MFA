@@ -1,7 +1,7 @@
 {
-  "primary_evaluation_owner": "TV4",
+  "evaluation_owner": "TV4",
   "training_owner": "TV3",
-  "primary_evaluation_source": ".test_tmp\\reeval_20261202_091821",
+  "evaluation_source": ".test_tmp\\reeval_20261202_091821",
   "training_reference": "runs",
   "runs": {
     "B0_seed42": {

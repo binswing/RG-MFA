@@ -7,5 +7,3 @@ paper/vendor_history.txt -text
 data/splits/** text eol=lf
 # eval_*.json records the sha256 of the run's config.yaml and meta.json: store run files byte-exact (no EOL conversion).
 runs/** -text
-# Preserve the exact suite bytes recorded by the primary CPU evaluation.
-results/tv4_phase3/eval_suite.yaml -text
