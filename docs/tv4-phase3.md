@@ -1,129 +1,117 @@
-# TV4 phase 3: primary independent CPU validation
+# TV4 phase 3: validation results and a CPU check of the evaluation
 
-Status: completed and verified for the Phase-3 handoff.
-Branch and commit title: `tv4/phase3-evaluation_and_analysis`.
+Validation split only: clean and the nine seen conditions. No test split, no unseen family and no design freeze.
 Integration base: `d87ea60`.
 
-## Primary evidence and ownership
+## Validation results over three seeds
 
-The primary Phase-3 measurements are the user's independently executed CPU
-validation runs from `.test_tmp/reeval_20261202_091821/`. All four checkpoint
-inference runs completed on 2 December 2026. Every model scored 6,296 image IDs
-on clean and nine seen conditions (62,960 predictions per model).
+All seven models at seeds 42, 123 and 2026, from the evaluation files in `runs/<Model>_seed<N>/`. TV3 trained the
+models and evaluated them on molab; their `predictions_val.npz` files are in `DL-261/rgmfa-runs` under `molab/`. The
+outputs in `results/tv4_phase3/` come from the team's scripts: `aggregate_results.py` (`tables/`), `stats.py`
+(`stats/`) and `make_figures.py` (`analysis/`). "Rebuild" below has the commands.
 
-TV3 supplied and trained the checkpoints. TV4 independently ran evaluation,
-verified outputs and produced comparison tables, figures and error analysis.
-Original training configs, metadata and logs are attached after checkpoint SHA256
-matching; they remain TV3 training evidence. Original CPU evaluation JSON, CSVs,
-NPZ and checkpoint bytes were copied unchanged. `source_manifest.json` records
-file ownership, source paths and hashes. Evaluation metadata still records CPU,
-its actual software versions, timestamps and original source paths.
+Mean ± sample SD over the three seeds, in %. Seen is the mean of the nine seen conditions, and selection is the mean of
+clean and seen accuracy (protocol §4).
 
-Canonical paths:
+| Model | Selection | Clean Acc. | Seen Acc. | Clean Macro-F1 | Seen Macro-F1 |
+|---|---|---|---|---|---|
+| B0 | 85.61 ± 0.29 | 95.94 ± 0.23 | 75.27 ± 0.76 | 95.86 ± 0.24 | 75.11 ± 0.94 |
+| B1 | 95.42 ± 0.02 | 96.03 ± 0.04 | 94.81 ± 0.05 | 95.96 ± 0.04 | 94.71 ± 0.04 |
+| B2 | 95.46 ± 0.15 | 96.02 ± 0.17 | 94.89 ± 0.13 | 95.95 ± 0.17 | 94.79 ± 0.13 |
+| A0 | 95.28 ± 0.09 | 95.84 ± 0.16 | 94.71 ± 0.01 | 95.77 ± 0.17 | 94.61 ± 0.02 |
+| A1 | 95.30 ± 0.11 | 95.97 ± 0.07 | 94.63 ± 0.15 | 95.90 ± 0.09 | 94.53 ± 0.18 |
+| A2 | 95.35 ± 0.12 | 95.99 ± 0.15 | 94.70 ± 0.09 | 95.92 ± 0.16 | 94.61 ± 0.10 |
+| P | 95.36 ± 0.04 | 95.97 ± 0.09 | 94.76 ± 0.04 | 95.90 ± 0.09 | 94.67 ± 0.04 |
 
-- Primary run artifacts: `runs/tv4_phase3_cpu/<Model>_seed42/`.
-- Main report: `results/tv4_phase3/README.md` and `pilot_report.md`.
-- Main tables: `results/tv4_phase3/tables/`.
-- Error images and gate/severity diagnostics: `results/tv4_phase3/analysis/`.
-- Exact provenance: `results/tv4_phase3/source_manifest.json`.
-- TV3 reference: original `runs/<Model>_seed42/`, unchanged.
+**Ablation** (`tables/ablation.csv`): the later model minus the earlier one, in pp, averaged over the three matched
+seeds. A1c was not run.
 
-## Primary results (seed 42, suite v2, validation)
+| Step | Component | Δ clean | Δ seen | Δ selection |
+|---|---|---|---|---|
+| B0 → B1 | augmentation | +0.09 | +19.54 | +9.81 |
+| B1 → B2 | consistency | −0.01 | +0.08 | +0.04 |
+| B2 → A0 | matched projection | −0.18 | −0.18 | −0.18 |
+| A0 → A1 | multi scale | +0.12 | −0.08 | +0.02 |
+| B2 → A1 | multi scale with projection | −0.06 | −0.26 | −0.16 |
+| A1 → A1c | concat control | not run | | |
+| A1 → A2 | learned gate | +0.03 | +0.07 | +0.05 |
+| A2 → P | agreement | −0.03 | +0.05 | +0.01 |
+| B2 → P | full method | −0.06 | −0.13 | −0.10 |
 
-| Model | Clean Acc. (%) | Seen Acc. (%) | Clean Macro-F1 (%) | Seen Macro-F1 (%) |
-|---|---:|---:|---:|---:|
-| B0 | 95.7274 | 75.5241 | 95.6445 | 75.3646 |
-| B1 | 95.9816 | 94.8468 | 95.9115 | 94.7498 |
-| B2 | 96.2198 | 95.0392 | 96.1460 | 94.9372 |
-| P | 95.8704 | 94.7815 | 95.8022 | 94.6830 |
+**Paired bootstrap on the seen endpoint** (`stats/`): image IDs resampled jointly over the three seeds, 10,000
+resamples, bootstrap seed 2026.
 
-Corrupted Accuracy is the equal mean over nine seen family/severity conditions.
-Corrupted Macro-F1 averages their per-condition Macro-F1 over all 45 classes.
-It is not F1 computed from a pooled confusion matrix. The pooled seen matrix
-contains repeated evaluations of the same image IDs, not independent images.
+| Comparison | Δ seen (pp) | 95 % interval | Δ clean (pp) |
+|---|---|---|---|
+| P vs B2 | −0.13 | −0.31 to +0.04 | −0.06 |
+| P vs A2 | +0.05 | −0.11 to +0.21 | −0.03 |
+| A2 vs B2 | −0.19 | −0.36 to −0.01 | −0.03 |
 
-B1 improves seen Accuracy over B0 by 19.3227 pp. B2 adds 0.1924 pp over B1.
-B2 exceeds P by 0.2577 pp seen Accuracy and 0.3494 pp clean Accuracy. The pilot
-does not demonstrate an advantage for P over B2. Single-seed validation cannot
-establish statistical significance or a final research claim. No test or unseen
-model accuracy is reported.
+- H1 (P > B2) and H3 (P > A2) are defined on the unseen endpoint of the test split (protocol §3 and §5), so they are
+  decided only after the design freeze. On the seen endpoint, the only one available on validation, neither comparison
+  meets the §5 rule (mean difference above 0 and a 95 % interval that excludes 0). P is 0.13 pp below B2 and level
+  with A2. A2 is below B2, and its interval excludes 0.
+- Guardrail H4 is also read on the test split. On validation, P's clean accuracy is 0.06 pp below B2's, well within
+  the 1.0 pp limit.
+- Augmentation (B0 → B1) is the only large step. Every other step is below the 0.5 pp noise floor of §5.
+- The ablation review and the design freeze are for the team (experiment plan, "Pilot and ablation review"); nothing
+  is recorded in `docs/decisions.md`.
 
-## Complete Phase-3 deliverables
+**Analysis** (`analysis/`, P against B2): severity and family curves for all seven models, P's seen confusion matrix
+and its gate and agreement distributions over the three seeds, paired outcome counts per seed and condition
+(`error_counts.csv`), per-class F1 changes over the three seeds (`per_class_change.csv`), and recovered, regressed and
+both-wrong examples from seed 42 with their images (`errors.pdf`, `error_examples.csv`). The examples are picked
+deterministically. They show what errors look like, not why they happen.
 
-- `pilot_report.md`: four-model comparison and initial error observations.
-- `tables/pilot_comparison.csv`: primary scores, epochs, train fraction and deltas.
-- `tables/common_confusions.csv`: top directed class errors for clean/seen.
-- `tables/class_degradation.csv`: per-class F1/recall changes under corruption.
-- `figures/`: primary Clean/Corrupted Accuracy and Macro-F1 charts (PNG/PDF).
-- `runs/<model>/` inside the report: per-model severity/condition/class/count CSVs
-  and clean/seen confusion heatmaps.
-- `analysis/`: joint severity/family curves, P confusion and gate/agreement
-  diagnostics, paired P/B2 error counts, class changes and `errors.pdf`.
-  Example images are deterministically selected recovered, regressed and
-  both-wrong cases from this CPU run, with actual prediction labels.
-- `tables/tv3_reference_comparison.csv`: reference-only reproducibility check.
-  Clean Accuracy agrees exactly; seen Accuracy differs by at most 0.003530 pp.
-  Changed predictions over 62,960 cells: B0 21; B1 3; B2 3; P 3. CPU uses
-  PyTorch 2.9.1+cpu versus the molab PyTorch 2.11.0 reference. Exact per-operation
-  causes of those small differences are not asserted.
-- `status.json`: ready, no missing artifacts. Attached original training records
-  resolve the former packaging-only waiting status without changing evaluation.
+## CPU check of the seed-42 evaluation
 
-## Reproduce the primary handoff
+TV4 ran `scripts/evaluate.py` again, on CPU, for TV3's B0, B1, B2 and P checkpoints of seed 42 (2 December 2026;
+Python 3.12.8, torch 2.9.1+cpu; code at `d87ea60` with uncommitted local changes, so `code_dirty` is true). Against
+TV3's molab evaluation of the same checkpoints (`results/tv4_phase3/cpu_check/tv3_reference_comparison.csv`):
 
-In the installed project environment, use fresh destination paths:
+| Model | Δ clean (pp) | Δ seen (pp) | Predictions that differ |
+|---|---|---|---|
+| B0 | 0.0000 | −0.0035 | 21 of 62960 |
+| B1 | 0.0000 | −0.0035 | 3 of 62960 |
+| B2 | 0.0000 | −0.0018 | 3 of 62960 |
+| P | 0.0000 | +0.0018 | 3 of 62960 |
 
-```powershell
-cd "D:\BK\HK26\DL\RG-MFA"
-.\.venv\Scripts\python.exe scripts/tv4_handoff.py --evaluation-root runs/tv4_phase3_cpu --training-root runs --runs-out .test_tmp/tv4_primary_rebuilt --out .test_tmp/tv4_report_rebuilt --data-root data/raw/NWPU-RESISC45
+The evaluation therefore reproduces on another machine and software stack, apart from 3 to 21 predictions in 62,960.
+The results above use TV3's evaluation files, which cover all 21 runs and were made at clean commits; the CPU files
+check them and do not replace them.
+
+- `runs/tv4_phase3_cpu/<Model>_seed42/` holds the CPU evaluation JSON and CSV files, plus TV3's `config.yaml`,
+  `meta.json` and `log.csv`, copied after the checkpoint sha256 matched. The CPU evaluation ran without them, so its
+  metadata has no hashes for `config.yaml` and `meta.json`. `source_manifest.json` (there and in
+  `results/tv4_phase3/cpu_check/`), written when TV4 packaged the files (commit `b874729`), records where each file
+  came from, with its sha256. `aggregate_results.py` reads only `runs/<run>/`, so these files do not enter the
+  tables.
+- The CPU `predictions_val.npz` files are only in TV4's local archive, not in `DL-261/rgmfa-runs` (the checkpoints
+  are TV3's, already there). The clean and seen differences can be checked from the committed JSON files; the counts of
+  differing predictions need the CPU npz files. Uploading them to `DL-261/rgmfa-runs` under a prefix of their own (for
+  example `tv4_cpu/<run>/`) would make that check possible for everyone.
+- `python scripts/compare_evaluations.py --runs-dir runs/tv4_phase3_cpu --reference runs --out <new file>.csv`
+  recomputes the comparison: the clean and seen differences from the committed files, and the prediction counts when
+  the CPU npz files are in place. `tests/test_compare_evaluations.py` checks that the committed differences follow
+  from the committed evaluation files.
+
+## Rebuild
+
+From the repository root, with each run's `predictions_val.npz` in `runs/<run>/` (download them from
+`DL-261/rgmfa-runs` as in the README, "Checkpoint storage"), and with the images in `data/raw/NWPU-RESISC45` for
+`errors.pdf`. Each output folder must not exist yet.
+
+```sh
+python scripts/aggregate_results.py --split val --runs-dir runs --output-root <new folder>
+python scripts/stats.py --a P --b B2 --split val --runs-dir runs --out P_vs_B2.json
+python scripts/stats.py --a P --b A2 --split val --runs-dir runs --out P_vs_A2.json
+python scripts/stats.py --a A2 --b B2 --split val --runs-dir runs --out A2_vs_B2.json
+python scripts/make_figures.py --runs-dir runs --split val --out <new folder> --model P --baseline B2 --data-root data/raw/NWPU-RESISC45
 ```
 
-This command packages and verifies existing results; it does not train or run
-new inference. It rejects checkpoint-mismatched training references and existing
-destinations. It generates an exact-byte suite copy with the recorded Linux/Windows
-line endings for corruption image rendering. The shared source YAML is unchanged.
+`tables/` is the `tables/` folder of the first command's output.
 
-To render only the primary tables/charts into a fresh directory:
+## Next
 
-```powershell
-.\.venv\Scripts\python.exe scripts/pilot_report.py --runs-dir runs/tv4_phase3_cpu --seed 42 --out .test_tmp/tv4_primary_tables_rebuilt
-```
-
-## Binary artifacts and pre-push state
-
-Checkpoints and prediction NPZ stay Git-ignored. A verified local archive of the
-CPU predictions, evaluation JSON/CSVs, attached training records and manifest is
-`.test_tmp/tv4_phase3_cpu_artifacts.zip` (weights excluded). Keep it with the
-handoff: these CPU NPZ hashes differ slightly from TV3's GPU predictions and
-must not be replaced by GPU archives. Restore matching weights from the molab
-HF namespace by checkpoint SHA256 using the repository's storage instructions.
-No binary artifact was uploaded in this preparation pass.
-
-Small evaluation records and the main report are the
-reviewable deliverables. The raw original reevaluation directory is preserved.
-Earlier local drafts, TV3-first reports, the old incomplete snapshot and the
-three-seed supplementary bundle are archived under `.test_tmp/tv4_phase3_history/`.
-They are excluded from the proposed primary handoff; no group Git history or
-TV3 run was removed. The full paper, design freeze and final test are later work.
-
-## Verification
-
-All checkpoint/NPZ hashes, image/class/condition axes and recomputed confusion
-metrics were verified. Independent review confirmed all 20 copied primary
-artifacts are byte-identical to the user's evaluation and that attribution is
-preserved. Primary charts and error images are visually checked before handoff.
-Final full-suite check: **203 passed, 1 skipped, 9 subtests passed** in 283.45 s.
-The skipped module requires the optional `marimo` notebook dependency; it does
-not cover TV4 validation/reporting. The test temporary directory was outside
-the repo, with host visibility for Windows process tests. All 32 manifest file
-hashes match; all 20 primary evaluation artifacts retain exact source bytes.
-Charts now show numeric labels and a legend outside the data area.
-
-```powershell
-$env:OMP_NUM_THREADS='2'
-$env:MKL_NUM_THREADS='2'
-.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --tb=short --basetemp=D:\BK\HK26\DL\.test_tmp\tv4_primary_full_next
-```
-
-No new real training, inference or final test was started during packaging.
-No dependency was added solely to make notebook checks run.
+- The team's ablation review and the design freeze, recorded in `docs/decisions.md` by the team.
+- Then the single test evaluation (protocol §6), which also decides H1 to H4.

@@ -1,0 +1,200 @@
+{
+  "evaluation_owner": "TV4",
+  "training_owner": "TV3",
+  "evaluation_source": ".test_tmp\\reeval_20261202_091821",
+  "training_reference": "runs",
+  "runs": {
+    "B0_seed42": {
+      "eval_report_sha256": "14006f5fedf0b3ee192bc601e8408da49776829d737f829495383c8f5a6616fe",
+      "checkpoint_sha256": "12dcb09e5b825831646d4e27392870bcea5ee2f98d56accba77e3cfa00d5dfd4",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "files": {
+        "best.pt": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B0_seed42\\best.pt",
+          "sha256": "12dcb09e5b825831646d4e27392870bcea5ee2f98d56accba77e3cfa00d5dfd4",
+          "owner": "TV3"
+        },
+        "eval_val.json": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B0_seed42\\eval_val.json",
+          "sha256": "14006f5fedf0b3ee192bc601e8408da49776829d737f829495383c8f5a6616fe",
+          "owner": "TV4"
+        },
+        "eval_val_conditions.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B0_seed42\\eval_val_conditions.csv",
+          "sha256": "73a47ac9028f25fd0b851c43c2ac45377ef13a2f9102a45a4a04f75ed9161bc1",
+          "owner": "TV4"
+        },
+        "eval_val_per_class.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B0_seed42\\eval_val_per_class.csv",
+          "sha256": "b1967a299b80f6981e45399a1dd4916b4cdd87895c649ec9c18d47c83bf98c46",
+          "owner": "TV4"
+        },
+        "predictions_val.npz": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B0_seed42\\predictions_val.npz",
+          "sha256": "0c3545abcb44f2544e33842fd8d77de8315a86d6c4548a96f90e28cc0a96c029",
+          "owner": "TV4"
+        },
+        "config.yaml": {
+          "origin": "runs\\B0_seed42\\config.yaml",
+          "sha256": "efea5ff5e47e1b4bef77e9cb5917a92b2f968e928131bf5b085e4e37a4e0480a",
+          "owner": "TV3"
+        },
+        "meta.json": {
+          "origin": "runs\\B0_seed42\\meta.json",
+          "sha256": "1034f5bb47025eae106e63414081361570134fa384cf1b38ed43eb557194d872",
+          "owner": "TV3"
+        },
+        "log.csv": {
+          "origin": "runs\\B0_seed42\\log.csv",
+          "sha256": "f18a943deb51e7bdf8c5ca3b7b9e6898244f9f06fc376560fe372d2a7f27258d",
+          "owner": "TV3"
+        }
+      }
+    },
+    "B1_seed42": {
+      "eval_report_sha256": "7684c03537d7be810a68bb440552c2309a7430f32ec04d13b6eba4498edd75e0",
+      "checkpoint_sha256": "a10ed51525defee6cfc963d8833006b332facb0cae842c208aade6d4506671e6",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "files": {
+        "best.pt": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B1_seed42\\best.pt",
+          "sha256": "a10ed51525defee6cfc963d8833006b332facb0cae842c208aade6d4506671e6",
+          "owner": "TV3"
+        },
+        "eval_val.json": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B1_seed42\\eval_val.json",
+          "sha256": "7684c03537d7be810a68bb440552c2309a7430f32ec04d13b6eba4498edd75e0",
+          "owner": "TV4"
+        },
+        "eval_val_conditions.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B1_seed42\\eval_val_conditions.csv",
+          "sha256": "cd26ce9e76a7d4ead02906d7774080874b60e5ebdf3e6660362b0145609a54c4",
+          "owner": "TV4"
+        },
+        "eval_val_per_class.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B1_seed42\\eval_val_per_class.csv",
+          "sha256": "386792be79cc7b6236c7ebaec1fb9e505d46182986863e21954088bda05f409f",
+          "owner": "TV4"
+        },
+        "predictions_val.npz": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B1_seed42\\predictions_val.npz",
+          "sha256": "d4dbea010b9a1f1a40814b91851d1cc2f44a0888232e447d775a26d6da3aca02",
+          "owner": "TV4"
+        },
+        "config.yaml": {
+          "origin": "runs\\B1_seed42\\config.yaml",
+          "sha256": "b24208151f3dcf8078fe80788e274b0786f5781a525ae0a1d9157341be4c5a42",
+          "owner": "TV3"
+        },
+        "meta.json": {
+          "origin": "runs\\B1_seed42\\meta.json",
+          "sha256": "175e4cd7dc66c9b9f4f90c264a0d93d90eabe35905a05a90e816c885fec99fc9",
+          "owner": "TV3"
+        },
+        "log.csv": {
+          "origin": "runs\\B1_seed42\\log.csv",
+          "sha256": "ab048ee9fe0f2052b829217c1dc1e30b47ac94fc47a2e2525b17266705d88378",
+          "owner": "TV3"
+        }
+      }
+    },
+    "B2_seed42": {
+      "eval_report_sha256": "3fd93597c6d3af0e3e1302737be79365d752abb711fb97e67abfca1cddab6b6d",
+      "checkpoint_sha256": "106e75d4448144c6e84f8282498f9cd10ab5fb5c69ff2e2665b10b4dfbd6d62c",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "files": {
+        "best.pt": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B2_seed42\\best.pt",
+          "sha256": "106e75d4448144c6e84f8282498f9cd10ab5fb5c69ff2e2665b10b4dfbd6d62c",
+          "owner": "TV3"
+        },
+        "eval_val.json": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B2_seed42\\eval_val.json",
+          "sha256": "3fd93597c6d3af0e3e1302737be79365d752abb711fb97e67abfca1cddab6b6d",
+          "owner": "TV4"
+        },
+        "eval_val_conditions.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B2_seed42\\eval_val_conditions.csv",
+          "sha256": "e921b8abda031467dadc12ba0215c3658add49c803960242cc66e6a1d4b19879",
+          "owner": "TV4"
+        },
+        "eval_val_per_class.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B2_seed42\\eval_val_per_class.csv",
+          "sha256": "bcc6cecf05145baed8724511dae5aba09abfac617df0ab26c631aef77bcd1e44",
+          "owner": "TV4"
+        },
+        "predictions_val.npz": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\B2_seed42\\predictions_val.npz",
+          "sha256": "973528012f67f7702b59ca1fd37eff9fbf9d124d2b4d5bc979a893e11ae57d52",
+          "owner": "TV4"
+        },
+        "config.yaml": {
+          "origin": "runs\\B2_seed42\\config.yaml",
+          "sha256": "ec038997c6cedb04ed1994da06a674f21ba085464d94b1c475da63395eb47972",
+          "owner": "TV3"
+        },
+        "meta.json": {
+          "origin": "runs\\B2_seed42\\meta.json",
+          "sha256": "bf4be6801b4cf7cd21826ca2266fbfa4752cb6952bd15365de5e264c865b66a3",
+          "owner": "TV3"
+        },
+        "log.csv": {
+          "origin": "runs\\B2_seed42\\log.csv",
+          "sha256": "b92ffd62a63a05d9d58735f9a868d95593b7f3dd3dfe6ef6e4c5fb9842f18ead",
+          "owner": "TV3"
+        }
+      }
+    },
+    "P_seed42": {
+      "eval_report_sha256": "47f4505e49839366c85587a4b6ad3daae8b4590443e2fb0acc51bb8ab232e6f9",
+      "checkpoint_sha256": "5a636e28d38e2a4563c844f1a262e2b2f46828cfeb6d9e9cc744b0efeceac555",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "files": {
+        "best.pt": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\P_seed42\\best.pt",
+          "sha256": "5a636e28d38e2a4563c844f1a262e2b2f46828cfeb6d9e9cc744b0efeceac555",
+          "owner": "TV3"
+        },
+        "eval_val.json": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\P_seed42\\eval_val.json",
+          "sha256": "47f4505e49839366c85587a4b6ad3daae8b4590443e2fb0acc51bb8ab232e6f9",
+          "owner": "TV4"
+        },
+        "eval_val_conditions.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\P_seed42\\eval_val_conditions.csv",
+          "sha256": "72ed1429d076e50706efd57eefd7e4418066490bcf6faf61f1f79552b3b39b7a",
+          "owner": "TV4"
+        },
+        "eval_val_per_class.csv": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\P_seed42\\eval_val_per_class.csv",
+          "sha256": "a12a6ddf46960dd5394f8cfad49a1301a00ab9994f27ac6f2b41452bbea82950",
+          "owner": "TV4"
+        },
+        "predictions_val.npz": {
+          "origin": ".test_tmp\\reeval_20261202_091821\\P_seed42\\predictions_val.npz",
+          "sha256": "33083ecef817b9be05bc6cc4721330af56f7d209afdf1e98c4a6d23b7a679db6",
+          "owner": "TV4"
+        },
+        "config.yaml": {
+          "origin": "runs\\P_seed42\\config.yaml",
+          "sha256": "72bb33653860a7cf20962d123318c6b6bf8b5bee83531b134abe8afa2d0df4ce",
+          "owner": "TV3"
+        },
+        "meta.json": {
+          "origin": "runs\\P_seed42\\meta.json",
+          "sha256": "759dc7efa6f5bb70d9bd918eea9e7017f283c916824dea9b8a8916dda5f93ca7",
+          "owner": "TV3"
+        },
+        "log.csv": {
+          "origin": "runs\\P_seed42\\log.csv",
+          "sha256": "12c92961d44eca66af00c9fa1415bf7c7c1a832fff3549466aff3f7b00429980",
+          "owner": "TV3"
+        }
+      }
+    }
+  }
+}
