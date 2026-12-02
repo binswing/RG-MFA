@@ -1,0 +1,57 @@
+{
+  "status": "ready",
+  "seed": 42,
+  "scope": "validation_clean_and_seen_only",
+  "available_models": [
+    "B0",
+    "B1",
+    "B2",
+    "P"
+  ],
+  "missing_models": [],
+  "missing_artifacts": [],
+  "provenance": {
+    "B0_seed42": {
+      "eval_report_sha256": "14006f5fedf0b3ee192bc601e8408da49776829d737f829495383c8f5a6616fe",
+      "checkpoint_sha256": "12dcb09e5b825831646d4e27392870bcea5ee2f98d56accba77e3cfa00d5dfd4",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "selection_suite_version": 2,
+      "evaluation_suite_version": 2
+    },
+    "B1_seed42": {
+      "eval_report_sha256": "7684c03537d7be810a68bb440552c2309a7430f32ec04d13b6eba4498edd75e0",
+      "checkpoint_sha256": "a10ed51525defee6cfc963d8833006b332facb0cae842c208aade6d4506671e6",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "selection_suite_version": 2,
+      "evaluation_suite_version": 2
+    },
+    "B2_seed42": {
+      "eval_report_sha256": "3fd93597c6d3af0e3e1302737be79365d752abb711fb97e67abfca1cddab6b6d",
+      "checkpoint_sha256": "106e75d4448144c6e84f8282498f9cd10ab5fb5c69ff2e2665b10b4dfbd6d62c",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "selection_suite_version": 2,
+      "evaluation_suite_version": 2
+    },
+    "P_seed42": {
+      "eval_report_sha256": "47f4505e49839366c85587a4b6ad3daae8b4590443e2fb0acc51bb8ab232e6f9",
+      "checkpoint_sha256": "5a636e28d38e2a4563c844f1a262e2b2f46828cfeb6d9e9cc744b0efeceac555",
+      "weights_verified_locally": true,
+      "paired_predictions_verified_locally": true,
+      "selection_suite_version": 2,
+      "evaluation_suite_version": 2
+    }
+  },
+  "evidence": "Saved checkpoint-backed validation reports; no fresh inference in this export",
+  "metric_definition": "Corrupted = equal mean of nine seen family/severity conditions; Macro-F1 averages all fixed classes",
+  "limits": [
+    "Single seed: no between-seed SD or final superiority claim",
+    "Seen confusion counts repeat the same images across nine conditions",
+    "Image-specific/paired error analysis requires the verified prediction NPZ",
+    "The v2 seen levels were calibrated on an earlier B0 checkpoint; these are seen-validation comparisons"
+  ],
+  "missing_teammate_inputs": [],
+  "pending_tv4_outputs": []
+}

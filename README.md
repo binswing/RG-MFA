@@ -177,6 +177,20 @@ Use a fresh output directory; see [verification](docs/tv4_verification.md).
 `plots.py` is for inspecting a single run. The paper's tables and figures come only from
 `aggregate_results.py` and `make_figures.py` (below), which combine all runs and check that they share one suite.
 
+## TV4 phase-3 primary validation
+
+The primary TV4 handoff uses the user's independently completed CPU evaluation
+of B0/B1/B2/P seed 42. TV3 supplied training/checkpoints; original training
+records retain that attribution. See [the Phase-3 handoff](docs/tv4-phase3.md)
+and [the primary report](results/tv4_phase3/README.md).
+
+Primary inputs: `runs/tv4_phase3_cpu/`. Main scores, figures and error examples:
+`results/tv4_phase3/`. TV3's original `runs/` reports are retained as references.
+The new `scripts/tv4_handoff.py` packages exact evaluation bytes, checks sources
+and rebuilds the full report without training or inference. Reproduction and
+private binary backup instructions are in the handoff. No test/unseen evaluation
+is included and nothing has been pushed for this local change.
+
 ## Evaluate checkpoints
 
 Run commands from the repository root. Training writes the validation-selected checkpoint

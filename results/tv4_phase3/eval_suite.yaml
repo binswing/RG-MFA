@@ -1,0 +1,23 @@
+# Frozen evaluation suite (plan §6). After the design freeze any change => bump `version`,
+# re-run every model, and log it in docs/decisions.md. `fingerprint` is written by
+# scripts/preview_corruptions.py so every machine can check that it produces identical images.
+#
+# v2 (2026-11-27, TV2): seen levels recalibrated on B0's val accuracy (protocol §2): at each level the
+# three seen families cost B0 about 5 / 20 / 40 pp (scripts/calibrate_severity.py,
+# results/tables/severity_calibration_b0.csv). v1 levels were noise .03/.07/.12, blur .8/1.6/2.4, jpeg 80/50/20.
+# Unseen families unchanged from v1 (motion blur + uniform haze, no third family). Their levels are chosen without
+# a model: at each level, mean SSIM = mean SSIM of the three seen families (scripts/calibrate_unseen.py,
+# results/tables/unseen_calibration.csv). v1 levels were motion blur 5/9/15, haze .10/.25/.40.
+# Parameter table: results/tables/corruption_parameters.md.
+version: 2
+seed: 2026
+fingerprint: null
+apply_at: after_resize_224         # uint8 HxWx3 in, uint8 out; normalisation happens afterwards
+rng: sha256(image_id|family|level|seed)   # see rgmfa.data.corruptions.rng_for - never Python hash()
+
+families:
+  gaussian_noise: {group: seen,   param: sigma,   levels: [0.02, 0.035, 0.05]}
+  gaussian_blur:  {group: seen,   param: sigma,   levels: [0.9, 1.5, 2.3]}
+  jpeg:           {group: seen,   param: quality, levels: [25, 14, 9]}
+  motion_blur:    {group: unseen, param: kernel,  levels: [5, 8, 11], angle: per_image_rng}
+  haze:           {group: unseen, param: opacity, levels: [0.26, 0.41, 0.55], airlight: [0.8, 0.8, 0.8]}

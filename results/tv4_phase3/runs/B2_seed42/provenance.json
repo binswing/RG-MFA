@@ -1,0 +1,65 @@
+{
+  "operation": "render_saved_validation_report",
+  "source_report": "eval_val.json",
+  "source_report_sha256": "3fd93597c6d3af0e3e1302737be79365d752abb711fb97e67abfca1cddab6b6d",
+  "suite_version": 2,
+  "scope": "clean_and_seen",
+  "summary": {
+    "clean_accuracy": 0.9621982210927573,
+    "clean_macro_f1": 0.9614604202972,
+    "seen_accuracy": 0.950391783142736,
+    "unseen_accuracy": null,
+    "mean_corrupted_accuracy": null,
+    "mean_corrupted_macro_f1": null,
+    "worst_condition_accuracy": null,
+    "accuracy_drop_pp": null,
+    "selection_score": 0.9562950021177467
+  },
+  "metadata": {
+    "model_id": "B2",
+    "device": "cpu",
+    "image_size": 224,
+    "training_seed": 42,
+    "created_utc": "2026-12-02T04:22:26.531560+00:00",
+    "split": "val",
+    "data_kind": "real",
+    "run_id": "B2_seed42",
+    "design_frozen": false,
+    "checkpoint_inference": true,
+    "checkpoint_sha256": "106e75d4448144c6e84f8282498f9cd10ab5fb5c69ff2e2665b10b4dfbd6d62c",
+    "image_coverage_checked": true,
+    "split_list_canonical": true,
+    "python": "3.12.8",
+    "packages": {
+      "numpy": "2.5.5",
+      "torch": "2.9.1+cpu",
+      "torchvision": "0.24.1+cpu",
+      "scikit-learn": "1.9.1",
+      "PyYAML": "6.0.4"
+    },
+    "code_commit": "d87ea607b23b79d7e9a8324b74b574f21f010981",
+    "code_dirty": true,
+    "predictions": null,
+    "suite": {
+      "path": ".test_tmp/reeval_20261202_091821/eval_suite.yaml",
+      "sha256": "5bdc98407e2281d4fa09309c830e90780dd37d51da5d98b491b741589c80bf67"
+    },
+    "classes": {
+      "path": "data/splits/classes.txt",
+      "sha256": "59f16f046008251a400d1d3b9eb20829d93298378f3b2a827b0421e6a495f4df"
+    },
+    "split_list": {
+      "path": "data/splits/val.txt",
+      "sha256": "04c20658185a56014a291662c237a32aeec909d23d7a3566908fdc89cb8012b1"
+    },
+    "config.yaml": null,
+    "meta.json": null
+  },
+  "units": {
+    "csv_scores": "percent",
+    "summary_scores": "fraction"
+  },
+  "confusion_orientation": "rows=true, columns=predicted",
+  "seen_confusion": "sum of the nine seen conditions; not independent images",
+  "severity_mean": "equal weight for each of the three seen families"
+}
