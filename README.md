@@ -33,7 +33,7 @@ RG-MFA/
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
 │   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
 │   calibrate_unseen  corruption_table  check_pipeline  train  evaluate  run_matrix
-│   benchmark_efficiency  aggregate_results  stats  make_figures  gate_health  hf_runs
+│   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs
 │   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -157,26 +157,6 @@ laptop:
 hf download DL-261/rgmfa-runs --include "molab/B2_lam1_seed42/*" --exclude "*.pt" --local-dir <folder>
 ```
 
-## TV4 phase-2 deliverables
-
-The [TV4 phase-2 handoff](docs/tv4-phase2.md) covers clean/seen checkpoint
-scoring, confusion matrices, Accuracy by severity and automatic CSV tables.
-The phase-2 acceptance baseline B0 already has 25 epochs and a validation
-report under suite v1. Full B1/B2 training is a later experiment step.
-
-Render one run's saved validation report without training or downloading weights:
-
-```sh
-python scripts/plots.py --run runs/B0_seed42 --out results/phase2_b0_v1_reproduced
-```
-
-The committed example is [results/phase2_b0_v1](results/phase2_b0_v1/README.md).
-The exporter needs only `eval_val.json`, preserves its suite/checkpoint
-provenance and writes PNG/PDF confusion and severity figures plus CSV tables.
-Use a fresh output directory; see [verification](docs/tv4_verification.md).
-`plots.py` is for inspecting a single run. The paper's tables and figures come only from
-`aggregate_results.py` and `make_figures.py` (below), which combine all runs and check that they share one suite.
-
 ## Evaluate checkpoints
 
 Run commands from the repository root. Training writes the validation-selected checkpoint
@@ -202,6 +182,14 @@ of outputs per run and split. Figures and tables go to `results/report_val/`.
 Name run directories `<Model>_seed<N>`. Variants such as the λ grid are
 `<Model>_<variant>_seed<N>` (e.g. `B2_lam12_seed42`), and the report lists them
 separately (see the [experiment plan](docs/experiment_plan.md)).
+
+`python scripts/plots.py --run runs/B0_seed42 --out <new folder>` renders one run's saved report (confusion and
+severity figures, CSV tables) for inspection. The paper's tables and figures come only from `aggregate_results.py` and
+`make_figures.py`, which combine all runs and check that they share one suite. To check evaluations made on another
+machine against the original evaluations of the same checkpoints, run
+`python scripts/compare_evaluations.py --runs-dir <folder of runs> --reference runs --out <new file>.csv`.
+The validation report over all seven models and three seeds is [docs/tv4-phase3.md](docs/tv4-phase3.md), with its
+outputs in `results/tv4_phase3/`.
 
 To verify the evaluation pipeline without training or downloading RESISC45:
 
