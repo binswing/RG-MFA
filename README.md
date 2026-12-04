@@ -198,6 +198,13 @@ python -m pytest tests/test_metrics.py tests/test_metrics_extended.py tests/test
 python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predictions.csv --classes examples/tv4/classes.txt --manifest examples/tv4/val.txt --allow-partial --data-kind synthetic_smoke
 ```
 
+## TV4 phase-4 ablation and timing
+
+The [phase-4 handoff](docs/tv4-phase4.md) combines matched-seed validation
+ablations, measured CPU latency from the corresponding seed-42 checkpoints,
+and the TV4 configuration proposal. The data and figure are in
+[`results/tv4_phase4/`](results/tv4_phase4/README.md).
+
 ## Reproduce the final report
 
 After the team records the design freeze and pins the corruption fingerprint,
