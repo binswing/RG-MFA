@@ -14,3 +14,12 @@ def img():
     x = np.linspace(0, 255, 224, dtype=np.float32)
     base = np.stack([np.add.outer(x, x) / 2, np.outer(np.ones(224), x), np.add.outer(x, -x) % 255], -1)
     return np.clip(base + rng.normal(0, 10, base.shape), 0, 255).astype(np.uint8)
+
+
+@pytest.fixture
+def skip_fingerprint_check(monkeypatch):
+    """For tests that build eval conditions from synthetic images with the real eval_suite.yaml. Its fingerprint
+    hashes 16 real val images, which a synthetic folder can never reproduce, so verify() only reports this
+    folder's value instead of raising FingerprintMismatch. The refusal itself is tested in test_data_pipeline.py."""
+    from rgmfa.data.corruptions import EvalSuite
+    monkeypatch.setattr(EvalSuite, "verify", EvalSuite.fingerprint)

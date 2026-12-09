@@ -246,7 +246,7 @@ def test_motion_kernel_normalised_and_oriented():
     assert np.isclose(k0[4].sum(), 1) and np.isclose(k90[:, 4].sum(), 1)
 
 
-def test_condition_datasets_keys(mini):
+def test_condition_datasets_keys(mini, skip_fingerprint_check):
     root, splits = mini
     cfg = {"data": {"root": str(root), "splits_dir": str(splits)}}
     seen = condition_datasets(cfg, "val", SUITE)

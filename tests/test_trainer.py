@@ -20,8 +20,8 @@ CLASSES = ["alpha", "beta", "gamma"]
 
 
 @pytest.fixture
-def mini(tmp_path):
-    """3 classes x 6 JPEGs; per class 4 train / 1 val / 1 test."""
+def mini(tmp_path, skip_fingerprint_check):
+    """3 classes x 6 JPEGs; per class 4 train / 1 val / 1 test (synthetic: no suite fingerprint check)."""
     rng = np.random.default_rng(0)
     root, splits = tmp_path / "imgs", tmp_path / "splits"
     ids = {"train": [], "val": [], "test": []}
