@@ -12,7 +12,7 @@ from rgmfa.models import build_model
 from scripts import aggregate_results, benchmark_efficiency, make_figures, plots, stats
 
 
-def test_checkpoint_to_validation_and_cpu_timing(tmp_path):
+def test_checkpoint_to_validation_and_cpu_timing(tmp_path, skip_fingerprint_check):
     splits = tmp_path / "splits"
     splits.mkdir()
     classes = sorted(f"c{i}" for i in range(45))

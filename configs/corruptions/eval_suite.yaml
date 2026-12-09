@@ -11,7 +11,7 @@
 # Parameter table: results/tables/corruption_parameters.md.
 version: 2
 seed: 2026
-fingerprint: null
+fingerprint: 43fa43b7767436f15de96bd8454934173a42c57ca9e1068370ff588bacdcd332
 apply_at: after_resize_224         # uint8 HxWx3 in, uint8 out; normalisation happens afterwards
 rng: sha256(image_id|family|level|seed)   # see rgmfa.data.corruptions.rng_for - never Python hash()
 
