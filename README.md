@@ -33,7 +33,7 @@ RG-MFA/
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
 │   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
 │   calibrate_unseen  corruption_table  check_pipeline  train  evaluate  run_matrix
-│   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs
+│   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs  run_test
 │   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -200,15 +200,12 @@ python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predi
 
 ## Reproduce the final report
 
-After the team records the design freeze and pins the corruption fingerprint,
-run test evaluation once on each selected checkpoint. Record each access in
-`docs/protocol.md`. The following example assumes B2, A2 and P are available.
-Evaluate the other completed runs under the same protocol.
+The design is frozen since 2026-12-11 (`docs/decisions.md`): P is the proposed method, and the 21 runs of the main matrix
+are scored once each on the test split. `scripts/run_test.py` does this on molab ([cell 5](scripts/molab/README.md)): it
+checks every checkpoint against the freeze, rehearses on validation, scores each run once and stores the result next to the
+run in `DL-261/rgmfa-runs`. Record the access in `docs/protocol.md` §6. With the 21 results in `runs/<run>/`:
 
 ```sh
-python scripts/evaluate.py --run runs/B2_seed42 --checkpoint best.pt --split test
-python scripts/evaluate.py --run runs/A2_seed42 --checkpoint best.pt --split test
-python scripts/evaluate.py --run runs/P_seed42 --checkpoint best.pt --split test
 python scripts/benchmark_efficiency.py --runs runs/B2_seed42 runs/A2_seed42 runs/P_seed42 --device cuda
 python scripts/aggregate_results.py --split test --efficiency results/tables/efficiency.csv
 python scripts/stats.py --a P --b B2 --split test
