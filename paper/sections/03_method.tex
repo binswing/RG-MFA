@@ -6,7 +6,7 @@ Image corruptions affect feature hierarchies unevenly: additive noise and heavy 
 
 \begin{figure}[tb]
   \centering
-  \includegraphics[width=\textwidth]{figures/rgmfa_overview.pdf}
+  \includegraphics[width=\textwidth]{architecture/rgmfa_overview.pdf}
   \caption{Overall architecture of RG-MFA (variant P). Feature maps from \texttt{layer2}--\texttt{layer4} of ResNet-18 are projected to a shared 128-dimensional space, scored by leave-one-out cross-layer agreement, and combined through a simplex-constrained MLP gate before a 45-way linear classifier.}
   \label{fig:rgmfa_overview}
 \end{figure}
@@ -25,13 +25,13 @@ where $W_i \in \mathbb{R}^{d \times C_i}$ and $b_i \in \mathbb{R}^{d}$ are scale
   \centering
   \begin{minipage}[t]{0.47\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/projection_block.pdf}
+    \includegraphics[width=\linewidth]{architecture/projection_block.pdf}
     \\[-0.2em]{\small (a) Projection Block}
   \end{minipage}
   \hfill
   \begin{minipage}[t]{0.47\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{figures/agreement_block.pdf}
+    \includegraphics[width=\linewidth]{architecture/agreement_block.pdf}
     \\[-0.2em]{\small (b) Leave-One-Out Agreement Block}
   \end{minipage}
   \caption{Core modules of RG-MFA: (a) per-scale GAP--Linear--LayerNorm projection into $\mathbb{R}^{128}$, and (b) leave-one-out cosine agreement $a_i$ comparing each projected depth with the mean of the other two depths.}
@@ -50,7 +50,11 @@ with $\epsilon = 10^{-6}$. Cosine normalization is executed in \texttt{float32} 
 Excluding $h_i$ from its own reference eliminates the upward self-inclusion bias of an all-scale mean, under which three mutually orthogonal vectors still yield cosine similarity above $0.5$. Because the three projection blocks are initialized independently, $a_i$ starts near zero and becomes structured only as training aligns the projected spaces. Furthermore, because the gate already receives $[h_2; h_3; h_4]$, the scalars $a_i$ act as an explicit inductive bias rather than strictly new information. Comparing variants A2 and P directly tests whether this inductive bias improves robustness.
 
 \subsection{Agreement-Conditioned Gated Fusion and Ablation Variants}
-The projected features and agreement scores are concatenated into $u = [h_2; h_3; h_4; a_2; a_3; a_4] \in \mathbb{R}^{3d+3}$ and fed to a two-layer MLP with hidden width $128$ and GELU activation~\cite{hendrycks2016gelu}. A softmax output produces simplex-constrained scale weights $g = (g_2, g_3, g_4)$:
+We concatenate the projected features and agreement scores into the
+$3d+3$-dimensional vector $u = [h_2; h_3; h_4; a_2; a_3; a_4]$.
+A two-layer MLP uses this vector as input, with hidden width 128 and
+GELU activation~\cite{hendrycks2016gelu}. A softmax produces
+simplex-constrained scale weights $g = (g_2, g_3, g_4)$:
 \begin{equation}
   g = \mathrm{softmax}\!\left(W_g\,\mathrm{GELU}(W_u u + b_u) + b_g\right) \in \Delta^2, \qquad
   h = \sum_{i \in \{2,3,4\}} g_i h_i \in \mathbb{R}^{d},
@@ -81,12 +85,23 @@ where $m = \frac{1}{2}(p_c + p_a)$ defines
   \mathrm{JS}(p_c \parallel p_a) = \frac{1}{2}\,\mathrm{KL}(p_c \parallel m) + \frac{1}{2}\,\mathrm{KL}(p_a \parallel m).
   \label{eq:js}
 \end{equation}
-Here $\bar{g} = \frac{1}{B}\sum_{b=1}^{B} g^{(b)}$ is the mini-batch mean gate across both views and $\mathcal{U} = (\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{1}{3})$ is the uniform distribution over three depths. Based on validation selection for B2, we set $\lambda = 1$ for B2 and A0--P, and $\lambda = 0$ for B1.
+Here $\bar{g}$ is the mini-batch mean gate over the concatenated clean and
+corrupted views, and $\mathcal{U} = (\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{1}{3})$
+is uniform over three depths. Based on validation selection for B2, we set
+$\lambda = 1$ for B2 and A0--P and $\lambda = 0$ for B1.
 
-Because ImageNet-pretrained \texttt{layer4} features are strongly discriminative at initialization, an unregularized gate rapidly collapses onto $(0, 0, 1)$ during the first epoch, starving \texttt{layer2} and \texttt{layer3} of gradients and reducing A2 and P to A0. To prevent collapse without enforcing fixed weights per image, we initialize the final gate projection near zero, $W_g \sim \mathcal{N}(0, 10^{-3})$ and $b_g = 0$, and apply $\mathcal{L}_{\mathrm{bal}}$ with $\beta = 0.25$ identically to A2 and P, while setting $\beta = 0$ for non-gated variants. Regularizing only the batch-marginal mean $\bar{g}$ keeps all three depths active across the dataset while allowing sample-specific reweighting.
+In the gate-health pilots, an unregularized gate collapsed onto
+\texttt{layer4} during the first epoch. We initialize each entry of $W_g$
+from a normal distribution with mean zero and standard deviation $10^{-3}$,
+and set $b_g=0$. We use $\beta=0.25$ for A2 and P and zero for non-gated
+variants. The penalty on $\bar{g}$ encourages the use of all three depths
+across the batch while allowing sample-specific weights.
 
 \subsection{Parameter Overhead}
-Table~\ref{tab:params} reports exact parameter counts across all variants sharing the 11,176,512-parameter ResNet-18 backbone. Full RG-MFA adds 148,611 parameters, or $+1.33\%$, relative to standard ResNet-18 and only 384 parameters ($3 \times 128$) relative to A2. Measured inference latency and memory usage are reported alongside accuracy in Section~\ref{sec:results}.
+All variants share a ResNet-18 backbone with 11,176,512 parameters
+(Table~\ref{tab:params}). RG-MFA adds 148,611 parameters ($1.33\%$)
+relative to B2 and 384 parameters ($3 \times 128$) relative to A2.
+Section~\ref{sec:results} reports available cost measurements.
 
 \begin{table}[tb]
   \caption{Exact parameter counts of evaluated ResNet-18 variants with $45$ classes, projection width $d=128$, and gate hidden width $128$.}

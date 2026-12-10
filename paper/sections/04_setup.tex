@@ -1,7 +1,39 @@
 % Owner: TV2 + TV3
-% - Dataset, split lists + manifest hash, near-duplicate handling.
-% - Corruption suite table (family, parameter, levels, seen/unseen), implementation details.
-% - Baselines and ablations B0-P (+A0, A1c), training config table, selection rule, seeds, hardware, GPU-hours.
+% Integrated from the repository's protocol and recorded run configurations.
 \section{Experimental Setup}
 \label{sec:setup}
-TODO.
+\paragraph{Dataset and preprocessing.}
+NWPU-RESISC45 contains 31,500 images across 45 scene classes~\cite{cheng2017resisc45}.
+We use the 60/20/20 split lists~\cite{neumann2019indomain} with six
+cross-split duplicates removed (four validation and two test images).
+The audit used exact hashes or perceptual hashes with distance at most
+four and a mean absolute pixel error of at most ten on grayscale
+$64\times64$ thumbnails under flips and rotations, followed by visual review.
+Removing the later image in each pair left 18,900 train, 6,296 validation
+and 6,298 test images. We resize to $224\times224$, apply ImageNet
+normalization and restrict random flips and right-angle rotations to training.
+
+\paragraph{Corruption suite.}
+Suite v2 uses Gaussian noise, Gaussian blur and JPEG compression as seen
+families, with motion blur and a uniform haze veil held out. At levels L1,
+L2 and L3, the seen parameters are noise standard deviations of
+0.02/0.035/0.05, blur standard deviations of 0.9/1.5/2.3 pixels and JPEG
+qualities of 25/14/9. The corresponding motion kernel lengths are 5/8/11
+pixels and haze opacities are 0.26/0.41/0.55. Seen levels target roughly
+5/20/40 percentage points of B0 validation accuracy loss.
+Unseen parameters were chosen by matching mean structural similarity (SSIM) to
+the seen families at each level. Evaluation uses a fixed image-level corruption
+seed before normalization. For two-view training we sample severity from
+the recorded training ranges, using one clean view and one corrupted view.
+
+\paragraph{Training and model selection.}
+We initialize ResNet-18 from ImageNet and fine-tune for 25 epochs at batch
+size 32 using AdamW. The backbone and head learning rates are $10^{-4}$ and
+$5{\times}10^{-4}$, respectively, with weight decay $10^{-4}$, a one-epoch
+warm-up and cosine decay. B0 uses clean views. B1 adds corruption
+augmentation, and B2 adds Jensen--Shannon consistency. A0, A1, A2 and P
+use the same consistency weight as B2. A2 and P share the gate-balance weight.
+The experiment uses seeds 42, 123 and 2026 on an NVIDIA RTX PRO 6000 Blackwell
+Server Edition GPU with PyTorch 2.11 and CUDA 13. The selected checkpoint for
+each run maximizes the mean of clean and seen-corruption validation accuracy.
+The test protocol evaluates each approved checkpoint under the same suite.

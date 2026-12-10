@@ -17,10 +17,10 @@ A zero denominator gives zero F1. Higher accuracy and Macro-F1 indicate
 better classification. The confusion matrix identifies the class pairs
 that drive a change in either score.
 
-The current repository protocol proposes unseen-family mean Accuracy as the
-primary endpoint for the custom suite, inspired by common-corruption
-benchmarks~\cite{hendrycks2019imagenetc}. This choice is subject to group review before any final
-results are inspected. For corruption families $\mathcal C$ and three severity
+The proposed primary endpoint is mean Accuracy on the unseen families.
+The suite follows the family-by-severity evaluation of ImageNet-C~\cite{hendrycks2019imagenetc}.
+The team confirms the endpoint before final test evaluation. For a set of
+corruption families $\mathcal C$ and three severity
 levels, condition averages use equal weights:
 \begin{equation}
  A_{\mathcal C}=\frac{1}{3|\mathcal C|}\sum_{c\in\mathcal C}\sum_{s=1}^{3}A_{c,s}.

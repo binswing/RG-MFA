@@ -3,7 +3,13 @@
 \label{sec:related_work}
 
 \subsection{Remote Sensing Scene Classification and Corruption Robustness}
-Research in remote sensing scene classification spans large vision and multimodal foundation models~\cite{huang2025rsfm} as well as compact convolutional backbones tailored to resource-constrained settings~\cite{liu2026mdcmobilenetv3}. Beyond clean accuracy on standard benchmarks such as NWPU-RESISC45~\cite{cheng2017resisc45,neumann2019indomain}, practical deployment requires robustness when sensor noise, blur, compression artifacts, or atmospheric haze degrade image quality~\cite{hendrycks2019imagenetc}.
+Research in remote sensing scene classification spans large vision and
+multimodal foundation models~\cite{huang2025rsfm} as well as compact
+convolutional backbones for resource-constrained settings~\cite{liu2026mdcmobilenetv3}.
+NWPU-RESISC45 is a standard benchmark for clean scene
+classification~\cite{cheng2017resisc45,neumann2019indomain}.
+Practical deployment also requires robustness to sensor noise, blur,
+compression artifacts and atmospheric haze~\cite{hendrycks2019imagenetc}.
 
 On natural images, ImageNet-C established systematic evaluation across common corruptions~\cite{hendrycks2019imagenetc}. Training-time defenses such as AugMix~\cite{hendrycks2020augmix} combine stochastic augmentation chains with a Jensen--Shannon divergence penalty~\cite{lin1991divergence} on final logits from a single-scale classifier, whereas test-time BatchNorm adaptation~\cite{schneider2020bnadapt} updates normalization statistics across target batches during inference without modifying the network head. In remote sensing, corruption robustness has recently been benchmarked on the AID dataset: Mei et al.~\cite{mei2023robustness} introduce AID-NN with seven natural noise types across convolutional and Vision Transformer backbones, and REOBench~\cite{li2025reobench} evaluates Earth-observation foundation models across twelve corruptions including Gaussian noise, motion blur, and haze. Accordingly, we do not claim the first corruption benchmark for remote sensing classification. Instead, our protocol evaluates deterministic seen and held-out unseen corruption families on an audited NWPU-RESISC45 split while keeping unseen families strictly separated from training and checkpoint selection.
 

@@ -27,8 +27,7 @@ Dashed lines denote families held out of training and model selection.}
   \input{tables/efficiency}
 }{
   \paragraph{Status of model comparisons.}
-  B0 seed 42 has a recorded validation evaluation under suite v1. The suite-v2
-  comparison tables await re-evaluation of B0 and the remaining model runs.
+  Build the split-specific report to include the measured comparison tables.
 }
 \paragraph{Interpreting the comparisons.}
 B0 versus B1 measures the change from corruption augmentation, and B1 versus
@@ -38,8 +37,39 @@ fixed while varying the agreement input. An improvement over B2 alone cannot
 attribute a gain to agreement. A gain on seen corruptions accompanied by a
 loss on held-out families would limit the evidence to the training families.
 
+\ifdefined\ValidationReview
+\paragraph{Validation ablation.}
+Across the three paired seeds, switching from B0 to B1 improved mean seen
+accuracy by 19.54 percentage points (pp). Adding consistency from B1 to B2
+improved it by 0.08 pp. B2 had the highest validation selection score (95.46\%),
+versus 95.36\% for P and 95.35\% for A2. At L3, mean seen accuracy was
+56.52\% for B0, 93.80\% for B2 and 93.72\% for P. The worst degradation for
+B0 occurs at high severity, and the differences among the robust models are
+small relative to the augmentation effect.
+
+\paragraph{Agreement and error analysis.}
+On seen accuracy, P differed by $-0.13$ pp from B2
+(95\% paired interval $[-0.31, 0.04]$) and by $+0.05$ pp from A2
+($[-0.11, 0.21]$). P's clean accuracy was 0.06 pp below B2's.
+Across the nine seen conditions and three seeds, P recovered 2,645 predictions
+that B2 missed, while regressing on 2,874 that B2 got right. These counts
+include repeated images across conditions and seeds. Agreement intervals
+describe seen validation performance. The research hypothesis concerns
+held-out corruptions and remains open.
+
+\paragraph{Accuracy and inference cost.}
+Seed-42 B2 and P have 11.20 and 11.35 million parameters, respectively.
+With 224-pixel inputs on a Core Ultra 7 155H CPU, FP32 and four Torch threads,
+B2 and P took 32.85 and 45.57 ms/image at batch one in the first timing order,
+and 42.51 and 44.72 ms/image in the reverse order. At batch 64 the first-order
+estimates were 29.90 and 30.57 ms/image. This variability motivates measuring
+the planned cost endpoint on the shared GPU. B2 with $\lambda=1$ is the
+validation-based operating recommendation; P and A2 retain their role in
+the planned held-out test.
+\fi
+
 \newcommand{\resultfigure}[2]{\IfFileExists{figures/#1.pdf}{
-  \begin{figure}[tb]\centering\includegraphics[width=.92\linewidth,height=.65\textheight,keepaspectratio]{figures/#1.pdf}
+  \begin{figure}[tbp]\centering\includegraphics[width=.92\linewidth,height=.65\textheight,keepaspectratio]{figures/#1.pdf}
   \caption{#2}\end{figure}}{}}
 \resultfigure{severity}{Accuracy by severity, averaged equally over corruption families and training seeds.
 Solid lines: seen families; dashed lines: held-out families. The two groups are never averaged together.}
@@ -47,5 +77,6 @@ Solid lines: seen families; dashed lines: held-out families. The two groups are 
 \resultfigure{confusion_seen}{Row-normalized confusion on the seen corruption families, over their levels and available seeds.}
 \resultfigure{confusion_unseen}{Row-normalized confusion on the held-out corruption families, over their levels and available seeds.}
 \resultfigure{gates}{Mean layer weights by corruption family, averaged over images, levels and seeds.}
-\resultfigure{latency}{Clean accuracy and batch-one model-only inference latency on the same checkpoint.}
+\resultfigure{latency}{Clean accuracy and batch-one model-only inference latency
+on the same checkpoint. \ifdefined\ValidationReview CPU, FP32, four Torch threads.\fi}
 \resultfigure{errors}{Matched examples from the lowest shared seed. Within each outcome, the first available condition and lexicographically first image ID determine the example.}

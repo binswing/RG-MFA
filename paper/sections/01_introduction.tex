@@ -17,8 +17,12 @@ To answer this question under controlled conditions, we design Reliability-Gated
 
 Our contributions are three testable components aligned with the evaluation protocol in Sections~\ref{sec:setup} and~\ref{sec:results}:
 \begin{itemize}
-  \item An agreement-conditioned multi-scale fusion head, RG-MFA, combining leave-one-out cosine agreement with a batch-marginal gate-balance regularizer that prevents early collapse onto \texttt{layer4} while preserving per-image adaptivity, adding 148,611 parameters over standard ResNet-18 and 384 parameters over an unguided gate.
-  \item A deterministic, leakage-free corruption protocol on the audited NWPU-RESISC45 split that strictly separates three seen training families from two held-out unseen test families and locks model selection to clean and seen validation performance before test evaluation.
+  \item RG-MFA, a multi-scale fusion head using leave-one-out cosine agreement
+  and a gate-balance regularizer to mitigate early collapse onto \texttt{layer4}.
+  It adds 148,611 parameters over B2 and 384 over the gate without agreement.
+  \item A deterministic corruption protocol on the audited NWPU-RESISC45
+  split. It reserves two corruption families for test and limits model
+  selection to clean and seen validation performance.
   \item A multi-seed ablation study across seven controlled variants, B0--B2, A0--A2, and P, isolating the individual effects of corruption augmentation, consistency training, projection bottleneck, multi-scale fusion, learned gating, and explicit cross-layer agreement.
 \end{itemize}
 % Optional: append one sentence summarizing the finalized test-set outcome for H1--H4 once Section 5 tables are frozen.

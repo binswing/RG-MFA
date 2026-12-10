@@ -4,5 +4,12 @@ The proposed gate uses agreement across feature levels to select their weights.
 Its value depends on whether it improves accuracy on held-out corruptions while
 preserving clean accuracy and acceptable inference cost. Paired evaluation
 isolates the effect of agreement from augmentation and multi-scale fusion.
-\IfFileExists{tables/headline.tex}{\input{tables/headline}}{Evidence from trained
-checkpoints is still required to decide whether the prediction holds.}
+\ifdefined\ValidationReview
+Corruption augmentation accounted for most of the validation gain.
+B2 led validation selection, and the intervals for P against B2 and A2
+included zero on seen accuracy. The planned test will determine whether the
+agreement cue helps on held-out families.
+\else
+  \IfFileExists{tables/headline.tex}{\input{tables/headline}}{See the
+  split-specific report for measured results.}
+\fi

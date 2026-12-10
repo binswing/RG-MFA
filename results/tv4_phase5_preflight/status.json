@@ -1,0 +1,22 @@
+{
+  "source_master": "879eea4",
+  "checked_on": "2026-12-10",
+  "phase4_tv4": "6a9033e",
+  "phase4_tv1": "eee5db5",
+  "tv1_paper": "9007194",
+  "checkpoint_store_revision": "c20486b753cd2790193100c2b8d7e5fec1b9667b",
+  "checkpoint_store_tag_names": [],
+  "validated_runs": 21,
+  "remote_checkpoint_digests_verified": 21,
+  "local_checkpoint_files_verified": 13,
+  "suite_version": 2,
+  "suite_fingerprint": "43fa43b7767436f15de96bd8454934173a42c57ca9e1068370ff588bacdcd332",
+  "design_freeze_present": false,
+  "approved_test_scope_recorded": false,
+  "local_final_reports": 0,
+  "checkpoint_store_final_reports": 0,
+  "holdout_images_read": false,
+  "holdout_inference_run": false,
+  "local_fingerprint_verified": true,
+  "primary_checkpoints_strictly_loaded": 9
+}

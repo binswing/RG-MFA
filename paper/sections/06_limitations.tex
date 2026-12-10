@@ -16,3 +16,11 @@ lack geographic grouping. Duplicate screening can miss related views of the same
 site. Image-level intervals therefore describe the sampled scenes under the
 chosen split. Model-only timings omit decoding, corruption and host-to-device
 transfer, which also contribute to application latency.
+
+\ifdefined\ValidationReview
+The preliminary model comparisons cover the nine seen validation conditions
+and three training seeds. The paired intervals condition on those seeds.
+Motion blur and haze generalization, GPU latency and peak GPU memory await
+the approved test and timing runs. The CPU timings varied with order and
+should be interpreted within the measured laptop setup.
+\fi

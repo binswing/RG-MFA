@@ -207,6 +207,9 @@ and the TV4 configuration proposal. The data and figure are in
 
 ## Reproduce the final report
 
+See the [TV4 final evaluation and paper handoff](docs/tv4-phase5.md) for the
+checkpoint inventory, proposed test scope and LNCS validation draft.
+
 After the team records the design freeze and pins the corruption fingerprint,
 run test evaluation once on each selected checkpoint. Record each access in
 `docs/protocol.md`. The following example assumes B2, A2 and P are available.
