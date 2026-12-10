@@ -106,9 +106,12 @@ def test_freeze_marker_excludes_commented_example_and_accepts_real_decision(tmp_
     decision = tmp_path / "decisions.md"
     decision.write_text("<!--\n| 2026-11-24 | DESIGN FREEZE: example | x | x |\n-->\n", encoding="utf-8")
     assert not E.design_frozen(decision)
+    for kwargs in (dict(split="test"), dict(split="val", include_unseen=True)):
+        with pytest.raises(ValueError, match="DESIGN FREEZE"):
+            E.evaluate(tmp_path / "run", decisions_path=decision, **kwargs)
     decision.write_text("| 2026-11-24 | DESIGN FREEZE: reviewed v1 | run42 | TV1+TV4 |\n", encoding="utf-8")
     assert E.design_frozen(decision)
-    assert not E.design_frozen(ROOT / "docs/decisions.md")
+    assert E.design_frozen(ROOT / "docs/decisions.md")          # frozen on 2026-12-11
 
 
 def test_torch_adapter_uses_eval_and_saves_gates_then_restores_mode():
@@ -171,7 +174,7 @@ def test_csv_cli_smoke_is_runnable_from_repo_root_and_test_is_guarded(tmp_path):
     assert (tmp_path / "smoke/eval_val.json").is_file()
     result = subprocess.run(command + ["--split", "test"], cwd=ROOT, capture_output=True, text=True)
     assert result.returncode != 0
-    assert "DESIGN FREEZE" in result.stderr
+    assert "Final test requires real predictions and a complete suite" in result.stderr
 
 
 def _real_val(tmp_path, monkeypatch, split_ids):

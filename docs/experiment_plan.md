@@ -8,7 +8,7 @@ The supplied assignment and Word allocation define the task. The group repositor
 
 | Item | Current repository choice |
 |---|---|
-| Primary endpoint, proposed | Unseen-family mean Top-1 Accuracy |
+| Primary endpoint | Unseen-family mean Top-1 Accuracy |
 | Secondary endpoints | Overall/seen means, clean Accuracy, clean/corrupted Macro-F1, worst condition, drop |
 | Checkpoint selection | `(clean val Accuracy + mean seen val Accuracy) / 2` |
 | Before design freeze | Clean and seen validation only; no unseen evaluation on any split |
@@ -17,7 +17,7 @@ The supplied assignment and Word allocation define the task. The group repositor
 | Agreement reference | Leave-one-out, as set in shared model config; TV1 owns method implementation |
 | Additional controls | A0 matched layer4 projection, A1c concatenation, X AugMix if feasible |
 
-These differ from the early Word draft (overall primary, a different lambda grid, optional early stopping and mean-including-self agreement). They remain **proposals requiring group review before results**, not changes independently validated by TV4. This branch does not silently change the shared endpoint or claim that design freeze has happened.
+These differ from the early Word draft (overall primary, a different lambda grid, optional early stopping and mean-including-self agreement). The design was frozen with these choices on 11 December 2026. The team leader confirmed the primary endpoint then, after the validation results and before any test or unseen evaluation (`docs/decisions.md`).
 
 The later Word schedule targets internal completion on 30 November; the assignment submission deadline remains 13 December 2026. First complete the phase-1 integration, then use the 20/11 review and 24/11 design freeze as internal targets if the group retains the shortened schedule. Do not mark old milestones complete merely because their dates have passed.
 
