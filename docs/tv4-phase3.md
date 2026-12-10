@@ -99,14 +99,17 @@ check them and do not replace them.
 
 From the repository root, with each run's `predictions_val.npz` in `runs/<run>/` (download them from
 `DL-261/rgmfa-runs` as in the README, "Checkpoint storage"), and with the images in `data/raw/NWPU-RESISC45` for
-`errors.pdf`. Each output folder must not exist yet.
+`errors.pdf`. Each output folder must not exist yet. The validation runs were evaluated before the suite file's
+fingerprint was filled in (commit `879eea4`), which changed the file's hash but none of its corruption levels, so
+`errors.pdf` needs the earlier file (first line below; run it in Git Bash, because PowerShell's `>` re-encodes it).
 
 ```sh
+git show 50ef2d1:configs/corruptions/eval_suite.yaml > eval_suite_val.yaml
 python scripts/aggregate_results.py --split val --runs-dir runs --output-root <new folder>
 python scripts/stats.py --a P --b B2 --split val --runs-dir runs --out P_vs_B2.json
 python scripts/stats.py --a P --b A2 --split val --runs-dir runs --out P_vs_A2.json
 python scripts/stats.py --a A2 --b B2 --split val --runs-dir runs --out A2_vs_B2.json
-python scripts/make_figures.py --runs-dir runs --split val --out <new folder> --model P --baseline B2 --data-root data/raw/NWPU-RESISC45
+python scripts/make_figures.py --runs-dir runs --split val --out <new folder> --model P --baseline B2 --data-root data/raw/NWPU-RESISC45 --suite eval_suite_val.yaml
 ```
 
 `tables/` is the `tables/` folder of the first command's output.
