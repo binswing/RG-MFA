@@ -39,11 +39,30 @@ def test_checkpoint_to_validation_and_cpu_timing(tmp_path, skip_fingerprint_chec
     assert (phase2 / "tables/severity.csv").is_file()
     assert (phase2 / "figures/confusion_clean.png").is_file()
     assert json.loads((phase2 / "provenance.json").read_text())["metadata"]["checkpoint_sha256"] == E.file_sha256(run / "best.pt")
-    timing = benchmark_efficiency.measure(run, device="cpu", batch_sizes=[1], warmup=0, iterations=1, repeats=1)
+    timing = benchmark_efficiency.measure([run], device="cpu", batch_sizes=[1], warmup=0, iterations=1, repeats=1)
     assert timing[0]["latency_ms_per_image"] > 0
     assert timing[0]["total_params"] == sum(p.numel() for p in model.parameters())
     with pytest.raises(ValueError, match="real|eligible"):
         aggregate_results.aggregate(tmp_path, "val", tmp_path / "out")
+
+
+def test_benchmark_alternates_the_models_in_every_repeat(tmp_path, monkeypatch):
+    """Timing one model after the other gave 20, 52 and 33 ms for B0, B1 and B2, which are the same network."""
+    class Model:
+        def __init__(self, name): self.name = name
+        def to(self, device): return self
+        def parameters(self): return iter(())
+    order = []
+    monkeypatch.setattr(benchmark_efficiency, "load_checkpoint",
+                        lambda path, device: (Model(path.parent.name), {"name": path.parent.name}))
+    monkeypatch.setattr(benchmark_efficiency, "file_sha256", lambda path: "fixture")
+    monkeypatch.setattr(benchmark_efficiency, "_forward",
+                        lambda model, image, passes, precision: order.append(model.name) or len(order))
+    rows = benchmark_efficiency.measure([tmp_path / name for name in ("A", "B", "C")], "cpu", [1, 2],
+                                        warmup=0, iterations=1, repeats=3)
+    assert "".join(order[:9]) == "ABCBCACAB" and len(order) == 18
+    assert [(r["run_id"], r["batch_size"]) for r in rows] == [(n, b) for n in "ABC" for b in (1, 2)]
+    assert [r["latency_ms_per_batch"] for r in rows if r["batch_size"] == 1] == [6, 4, 5]    # medians of (1,6,8) (2,4,9) (3,5,7)
 
 
 def write_run(tmp_path, name, preds, split="val", gates=False, checkpoint_inference=True):

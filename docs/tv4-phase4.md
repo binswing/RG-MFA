@@ -1,6 +1,6 @@
 # TV4 Phase 4 — Ablation and configuration recommendation
 
-The comparison uses the 21 molab validation runs on master `50ef2d1`: seven models at seeds 42, 123 and 2026, with 6,296 images per condition and corruption suite v2. TV4's independent seed-42 CPU inference remains a reproducibility check. Phase 4 uses the common molab accuracy results and benchmarks the corresponding seed-42 checkpoints on one local CPU.
+The comparison uses the 21 molab validation runs on master `50ef2d1`: seven models at seeds 42, 123 and 2026, with 6,296 images per condition and corruption suite v2. TV4's independent seed-42 CPU inference remains a reproducibility check. Phase 4 uses the common molab accuracy results and times the corresponding seed-42 checkpoints on one laptop GPU. TV3 reviewed this report on 11 December and replaced the timing.
 
 ## Ablation
 
@@ -16,46 +16,43 @@ Mean difference in percentage points across matched seeds. Selection is the aver
 | A2 → P | Agreement input | −0.026 | +0.052 | +0.013 |
 | B2 → P | Full method | −0.058 | −0.135 | −0.096 |
 
-Augmentation produces the largest seen-accuracy gain. The remaining effects are small. The 95% paired image bootstrap interval for P versus B2 is [−0.314, +0.041] pp on seen accuracy. P versus A2 gives [−0.112, +0.213] pp. Both intervals include zero. These intervals describe image sampling conditional on the three observed seeds. See the [ablation data](../results/tv4_phase4/ablation.csv) and paired analyses for [P vs B2](../results/tv4_phase3/stats/P_vs_B2.json) and [P vs A2](../results/tv4_phase3/stats/P_vs_A2.json).
+Augmentation produces the largest seen-accuracy gain. The remaining effects are small. The 95% paired image bootstrap interval for P versus B2 is [−0.314, +0.041] pp on seen accuracy. P versus A2 gives [−0.112, +0.213] pp and P versus A1 [−0.046, +0.303] pp. All three intervals include zero. These intervals describe image sampling conditional on the three observed seeds. See the [ablation data](../results/tv4_phase3/tables/ablation.csv) and the paired analyses for [P vs B2](../results/tv4_phase3/stats/P_vs_B2.json), [P vs A2](../results/tv4_phase3/stats/P_vs_A2.json) and [P vs A1](../results/tv4_phase4/P_vs_A1.json).
 
-The agreed seed-42 B2 grid selected **λ = 1** with a selection score of 95.630%, versus 95.335% at λ = 4 and 94.988% at λ = 12. Its margin over λ = 4 is 0.296 pp. A2 and P use the same **β = 0.25** gate-balance weight. Gate activity is present across the three scales, while the small clean-to-seen agreement shifts leave the agreement mechanism inconclusive on validation. See the [lambda grid](../results/tv4_phase4/lambda_grid.csv) and [TV1's diagnostics](https://github.com/binswing/RG-MFA/blob/eee5db5/docs/tv1-phase4.md).
+The agreed seed-42 B2 grid selected **λ = 1** with a selection score of 95.630%, versus 95.335% at λ = 4 and 94.988% at λ = 12. Its margin over λ = 4 is 0.296 pp. A2 and P use the same **β = 0.25** gate-balance weight. Gate activity is present across the three scales, while the small clean-to-seen agreement shifts leave the agreement mechanism inconclusive on validation. See the [lambda grid](../results/tv4_phase4/lambda_grid.csv) and [TV1's diagnostics](tv1-phase4.md).
 
-## Accuracy and latency
+## Accuracy and cost
 
-The [comparison table](../results/tv4_phase4/accuracy_latency.csv) aligns each latency measurement with the **same seed-42 checkpoint** used for validation. It also lists the separate three-seed accuracy means and sample SD. The [figure](../results/tv4_phase4/accuracy_latency.pdf) shows seed-42 seen accuracy against latency at batches 1 and 64 for all seven checkpoints.
+Accuracy is the three-seed validation mean. Timing uses the seed-42 checkpoints, whose sha256 match their `eval_val.json`. It covers the model's forward pass only, on an NVIDIA GeForce RTX 2050 laptop GPU with FP32 and 224 × 224 inputs: 21 repeats of 50 passes after 50 warm-up passes, median over repeats. The whole measurement was run twice ([first run](../results/tv4_phase4/efficiency_gpu.csv), [second run](../results/tv4_phase4/efficiency_gpu_repeat.csv)). Training GPU-hours are the three-seed means on molab.
 
-Timing is model forward only on an Intel Core Ultra 7 155H CPU with FP32, four Torch threads and fixed 224 × 224 inputs. Measurements use 8 warm-up passes, 20 timed passes per repeat and three repeats at batches 1 and 64. The CSV includes mean per-image latency, repeat SD per batch, parameter count and checkpoint SHA256. GPU latency and VRAM require a separate measurement on the shared GPU. See the [raw benchmark](../results/tv4_phase4/efficiency_cpu.csv).
+| Model | Clean (%) | Seen (%) | Selection (%) | Params (M) | Batch 1 (ms/image), two runs | Batch 64 (ms/image), two runs | Peak memory, batch 64 (GiB) | Training GPU-hours |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| B0 | 95.94 | 75.27 | 85.61 | 11.20 | 2.85 / 2.81 | 1.348 / 1.349 | 0.469 | 0.31 |
+| B1 | 96.03 | 94.81 | 95.42 | 11.20 | 2.89 / 2.83 | 1.349 / 1.349 | 0.469 | 0.47 |
+| B2 | 96.02 | 94.89 | 95.46 | 11.20 | 2.91 / 2.82 | 1.349 / 1.349 | 0.469 | 0.47 |
+| A0 | 95.84 | 94.71 | 95.28 | 11.25 | 2.88 / 2.83 | 1.349 / 1.349 | 0.469 | 0.46 |
+| A1 | 95.97 | 94.63 | 95.30 | 11.30 | 2.91 / 2.90 | 1.355 / 1.355 | 0.470 | 0.47 |
+| A2 | 95.99 | 94.70 | 95.35 | 11.35 | 2.97 / 2.92 | 1.355 / 1.355 | 0.470 | 0.47 |
+| P | 95.97 | 94.76 | 95.36 | 11.35 | 3.06 / 3.02 | 1.357 / 1.357 | 0.470 | 0.46 |
 
-| Model | Mean clean (%) | Mean seen (%) | Mean selection (%) | Batch 1 (ms/image) | Batch 64 (ms/image) |
-|---|---:|---:|---:|---:|---:|
-| B0 | 95.94 | 75.27 | 85.61 | 19.78 | 22.91 |
-| B1 | 96.03 | 94.81 | 95.42 | 52.48 | 22.93 |
-| B2 | 96.02 | 94.89 | **95.46** | 32.85 | 29.90 |
-| A0 | 95.84 | 94.71 | 95.28 | 43.69 | 29.72 |
-| A1 | 95.97 | 94.63 | 95.30 | 41.41 | 27.65 |
-| A2 | 95.99 | 94.70 | 95.35 | 44.52 | 32.45 |
-| P | 95.97 | 94.76 | 95.36 | 45.57 | 30.57 |
+- **P costs little more than B2:** 0.6 % more time at batch 64, 5–7 % more at batch 1, 1.3 % more parameters and about the same memory. Cost is no strong reason to prefer either model.
+- **B0, B1 and B2 are the same network**, so they show the measurement's error: they agree to 0.001 ms at batch 64. At batch 1 they range from 2.81 to 2.91 ms, and the SD between repeats is 0.07–0.40 ms, so differences below about 0.1 ms there mean nothing.
+- **This replaces the first CPU timing** of 4 December. It timed one model after the other, and B0, B1 and B2 came out at 20, 52 and 33 ms per image. `scripts/benchmark_efficiency.py` now times all models in every repeat, starting from a different one each time, so a change in clock speed reaches all of them.
+- Latency depends on the device. For the paper, all models must be timed on one machine.
 
-The laptop measurements vary with run order and machine conditions. B0, B1 and B2 share the same inference architecture and parameter count. Their first batch-one measurements range from 19.78 to 52.48 ms/image. In the reverse-order check they range from 40.54 to 44.50 ms/image, with B2 at 42.51 and P at 44.72 ms/image. Both orders give a lower batch-one point estimate for B2 than P, but the margin is unstable. The batch-64 difference between P and B2 is 0.67 ms/image, smaller than B2's within-run SD of 3.75 ms/image. Use these measurements as local timing evidence and base the choice on validation and architecture simplicity. See the [reverse-order check](../results/tv4_phase4/efficiency_cpu_batch1_reverse.csv).
+## Configuration choice
 
-## TV4 selection proposal
+On validation B2 leads P by 0.096 pp in selection and 0.135 pp in seen accuracy. This is case C of the plan's Go/No-Go rule (§15.1). Both gaps are inside the 0.5 pp noise floor, and P's clean deficit of 0.058 pp is within the 1.0 pp guardrail. The check of data, loss and design that case C asks for found no fault ([TV1's report, section 4](tv1-phase4.md#4-case-c-check-data-loss-and-design)).
 
-**Recommend B2 with λ = 1 for the accuracy/latency choice.** It leads the three-seed validation selection and seen accuracy. P trails B2 on both measures, so this is case C in the Go/No-Go rules in the assignment plan. P's mean clean deficit of 0.058 pp is within the 1.0 pp guardrail.
-
-**Retain P unchanged as the research candidate**, with leave-one-out agreement, latent width 128, gate hidden width 128, λ = 1 and β = 0.25. Keep A2 at the same λ and β as the agreement control. This preserves the planned comparisons against B2 and A2 if the group elects to test the unseen hypothesis. TV1's recommendation to retain the design is compatible with treating B2 as the stronger validation choice. The unseen hypothesis will be decided on the held-out split after group approval.
-
-The group still needs to record its choice, confirm the protocol and pin the suite fingerprint before final test evaluation. This report records the TV4 proposal. See the [review criteria](experiment_plan.md#pilot-and-ablation-review), [protocol](protocol.md#5-decision-rules) and [team decision log](decisions.md).
+TV4 proposed B2 as the validation choice on 4 December, with P kept as the research candidate. **The team leader chose P as the proposed method on 11 December** ([decision log](decisions.md)). Both options leave every configuration unchanged: P with leave-one-out agreement, latent width 128, gate hidden width 128, λ = 1 and β = 0.25; A2 at the same λ and β as the control for agreement; B2 at λ = 1 as the baseline. H1 and H3 are decided on the unseen families of the test split, after the design freeze. Until the test results are in, nothing supports saying that P is better than B2.
 
 ## Reproduce the measurements
 
-Use the seed-42 weights from `molab/` in the team's checkpoint store and verify the SHA256 against each evaluation report. Run the benchmark on one machine with the same settings throughout.
+Download the seed-42 `best.pt` files from `molab/` in `DL-261/rgmfa-runs` (README, "Checkpoint storage") into `runs/<run>/`. Close other programs first, and use one machine for all models.
 
-```powershell
-$env:OMP_NUM_THREADS = '4'
-$env:MKL_NUM_THREADS = '4'
-.\.venv\Scripts\python.exe scripts/benchmark_efficiency.py --runs runs/B0_seed42 runs/B1_seed42 runs/B2_seed42 runs/A0_seed42 runs/A1_seed42 runs/A2_seed42 runs/P_seed42 --device cpu --precision fp32 --batch-sizes 1 64 --warmup 8 --iterations 20 --repeats 3 --out .test_tmp/phase4_timing_rebuilt.csv
-.\.venv\Scripts\python.exe scripts/aggregate_results.py --runs-dir runs --split val --efficiency .test_tmp/phase4_timing_rebuilt.csv --output-root .test_tmp/phase4_report_rebuilt
-.\.venv\Scripts\python.exe scripts/benchmark_efficiency.py --runs runs/P_seed42 runs/A2_seed42 runs/B2_seed42 runs/B1_seed42 runs/B0_seed42 --device cpu --precision fp32 --batch-sizes 1 --warmup 8 --iterations 20 --repeats 3 --out .test_tmp/phase4_timing_reverse_rebuilt.csv
+```sh
+python scripts/benchmark_efficiency.py --runs runs/B0_seed42 runs/B1_seed42 runs/B2_seed42 runs/A0_seed42 runs/A1_seed42 runs/A2_seed42 runs/P_seed42 --device cuda --batch-sizes 1 64 --out <new file>.csv
+python scripts/aggregate_results.py --runs-dir runs --split val --efficiency <new file>.csv --output-root <new folder>
+python scripts/stats.py --a P --b A1 --split val --runs-dir runs --out <new file>.json
 ```
 
-All 21 validation reports share one evaluation protocol. All seven timing checkpoint hashes match their seed-42 validation reports. The ablation deltas were recomputed from the source reports, and the artifact links and recorded source hashes were checked. The 16 focused tests in `tests/test_tv4_pipeline.py` and `tests/test_compare_evaluations.py` passed.
+`aggregate_results.py` refuses timings whose checkpoint sha256 does not match the evaluated run.
