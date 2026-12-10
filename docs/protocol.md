@@ -94,11 +94,13 @@ Noise floor: one accuracy on the 6,298 test images at about 90% has a standard e
   (`gate_distribution.csv` from `scripts/make_figures.py`). If they stay near 0, report A2 vs P as uninformative about agreement,
   not as evidence against it. The gate already receives [h2; h3; h4], so agreement adds an explicit cue, not new information.
   **Threshold (2026-12-11, set after the validation results and before any test evaluation):** the values "differ between
-  conditions" if, for motion blur or for haze, P's mean agreement in at least one layer is at least **0.05** away from its clean
+  conditions" if, for motion blur or for haze, P's mean agreement in at least one layer is at least **0.015** away from its clean
   value on the test split. The mean is over the images, the family's three levels and the three seeds (`gate_distribution.csv`,
-  signal `agreement`). Below 0.05 in every layer for both families, A2 vs P is reported as uninformative about agreement.
-  For scale: on validation the largest such change over the seen families is 0.010 (JPEG), and the largest for a single seed and
-  level is 0.033. The other condition is met: the clean validation means are 0.23 (layer3) and 0.29 (layer4).
+  signal `agreement`). Below 0.015 in every layer for both families, A2 vs P is reported as uninformative about agreement.
+  The value is 1.5 times the largest such change on validation, 0.010 (JPEG), so agreement has to move more than it did for the
+  corruptions seen in training. It is a small shift next to the spread between images (SD 0.13–0.18): report its size with the
+  verdict. The first value set that day was 0.05 (`decisions.md`). The other condition is met: the clean validation means are
+  0.23 (layer3) and 0.29 (layer4).
 - **Go/No-Go at the freeze** (plan 15.1) uses validation numbers only.
 
 ## 6. Test-set access log
