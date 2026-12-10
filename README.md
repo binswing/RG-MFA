@@ -32,7 +32,7 @@ RG-MFA/
 │   └── utils/     config.py, seed.py, runlog.py
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
 │   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
-│   calibrate_unseen  corruption_table  check_pipeline  train  evaluate  run_matrix
+│   calibrate_unseen  corruption_table  check_pipeline  check_test_suite  train  evaluate  run_matrix
 │   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs  run_test
 │   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
@@ -78,7 +78,9 @@ TV2 maintains it with `prepare_splits.py`, `audit_dataset.py` and `preview_corru
 seen families' mean SSIM, no model). `preview_corruptions.py` reports PSNR/SSIM for the suite and draws the preview grid. `corruption_table.py`
 generates the parameter table `results/tables/corruption_parameters.md` from the yaml. `check_pipeline.py` checks the splits,
 train/test leakage, the input items, the normalisation and the corrupted samples on the real data, using the experiment configs.
-It writes `results/tables/pipeline_check.md` and needs the audit's duplicate table first.
+It writes `results/tables/pipeline_check.md` and needs the audit's duplicate table first. `check_test_suite.py` is the last check
+before the test evaluation: the frozen suite, the images per condition, the test files with their corruptions, and the severities.
+It loads no model and writes `results/tables/test_suite_check.md`.
 
 ## Train
 

@@ -107,4 +107,4 @@ Noise floor: one accuracy on the 6,298 test images at about 90% has a standard e
 
 | Date | Who | Command | Reason |
 |---|---|---|---|
-| | | | |
+| 2026-12-11 | TV3, for TV2 | `python scripts/check_test_suite.py` | Check of the test files and their corruptions before the test evaluation (`docs/tv2-phase4.md`). No model was loaded and no accuracy computed |
