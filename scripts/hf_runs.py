@@ -114,6 +114,27 @@ def push(client, run_dir: Path, repo_id: str = REPO_ID, prefix: str = "", stored
     return sum(path.stat().st_size for path in files.values())
 
 
+def add_files(client, run_dir: Path, names: list[str], repo_id: str, prefix: str, message: str) -> int:
+    """Add files to a run that is already stored, in one commit; a stored file is never replaced. Returns bytes."""
+    from huggingface_hub import CommitOperationAdd
+
+    run_dir = Path(run_dir)
+    missing = [name for name in names if not (run_dir / name).is_file()]
+    if missing:
+        raise ValueError(f"{run_dir}: no {', '.join(missing)}")
+    files = {f"{prefix}{run_dir.name}/{name}": run_dir / name for name in names}
+
+    def commit():
+        present = sorted(set(client.list_repo_files(repo_id)) & set(files))
+        if present:
+            raise RunExists(f"already in {repo_id}, never overwritten: {', '.join(present)}")
+        operations = [CommitOperationAdd(path_in_repo=path, path_or_fileobj=str(file)) for path, file in files.items()]
+        return client.create_commit(repo_id, operations, commit_message=message)
+
+    retried(commit, f"uploading {prefix}{run_dir.name}")
+    return sum(path.stat().st_size for path in files.values())
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("action", choices=["check", "list", "push"])

@@ -98,9 +98,12 @@ def test_first_run_clones_then_runs_every_step_in_order(world, capsys):
              "git rev-parse HEAD", "-m pytest", "job.py start"]
     assert [position(commands, s) for s in steps] == sorted(position(commands, s) for s in steps)
     start = commands[position(commands, "job.py start")]
-    assert "--hf-repo DL-261/rgmfa-runs --hf-prefix molab/" in start and "--configs" in start
+    assert "--hf-repo DL-261/rgmfa-runs --hf-prefix molab/" in start
+    rehearsal, test = start.split(" && ")                              # job 05: the test split only after a rehearsal
+    assert "run_test.py" in rehearsal and "--rehearse" in rehearsal
+    assert "run_test.py" in test and "--rehearse" not in test and "--runs " not in test
     runs_dirs = set(re.findall(r"--runs-dir (\S+)", start))            # not the clone's runs/ (molab, 30/11)
-    assert start.count("--runs-dir") == start.count("run_matrix.py") and len(runs_dirs) == 1
+    assert start.count("--runs-dir") == start.count("run_test.py") and len(runs_dirs) == 1
     assert not runs_dirs.pop().startswith(CLONE_DIR)
     assert "job.py status" in " ".join(commands)
     names = {re.search(r"job\.py (?:start|status) --name (\S+)", c)[1] for c in commands if "job.py" in c}
@@ -112,7 +115,7 @@ def test_first_run_clones_then_runs_every_step_in_order(world, capsys):
 
 @pytest.mark.parametrize("failing", ["install.py", "download_data.py", "verify_data.py", "check_env.py",
                                      "git rev-parse HEAD", "-m pytest"])   # rev-parse: the clone is not at master
-def test_a_failed_step_stops_the_training(world, capsys, failing):
+def test_a_failed_step_stops_the_job(world, capsys, failing):
     world.failing = failing
     world.app.run()
     commands = " ".join(cmd for cmd, _ in world.commands)

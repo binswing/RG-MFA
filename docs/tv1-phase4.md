@@ -88,7 +88,7 @@ On validation `P` is below `B2`, which is case C of the plan's Go/No-Go rule (§
 
 ### Recommendation: **GO — Freeze the Current Design (`P` at $\lambda = 1.0, \beta = 0.25$) Without Architectural Changes**
 
-The team leader chose `P` on 11 December 2026 (`docs/decisions.md`). The `DESIGN FREEZE` entry itself is still open.
+The team leader chose `P` on 11 December 2026, confirmed the open items below unchanged, and froze the design the same day (`docs/decisions.md`).
 
 1. **No blocking defect:** Gate collapse is resolved across all 3 seeds, clean accuracy guardrail `H4` is met (−0.06 pp), and all 21 checkpoints (7 models × 3 seeds) are complete, verified, and reproducible on one platform (molab).
 2. **Do not tune or redesign on validation:** Tuning the architecture further on seen validation risks overfitting to seen corruptions, invalidates all 21 trained checkpoints, and cannot resolve `H1`/`H3` (which depend on unseen corruptions). Both positive and negative test outcomes are valid, publishable findings under `docs/experiment_plan.md`.

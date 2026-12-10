@@ -117,42 +117,42 @@ else:
 ```
 
 ```python
-# cell 5: the current task. Now (job 04): the test suite (about 1 minute), then one background job of about 3.5 hours:
-# B1, A1, A0 and B0 with seeds 123 and 2026, so that every model in the ablation has seeds 42, 123 and 2026.
-# Each run is stored on Hugging Face under molab/ as soon as it is evaluated.
-# Whenever cell 6 says "not running" before the job has ended with exit code 0, run this cell again: the stored runs
-# are skipped. When it has ended, download the notebook as 04_seeds_b1_a1_a0_b0.ipynb.
-# The job starts only on the code of origin/master. It trains into a folder of its own outside the clone, so neither
-# the clone's runs/ nor a run left by an earlier job in this session is taken for one of its runs.
-JOB_ID = "04"
-TRAIN = (f"{PY} scripts/run_matrix.py --runs-dir /tmp/rgmfa-runs/{JOB_ID} --hf-repo DL-261/rgmfa-runs "
-         f"--hf-prefix molab/ --set data.root={DATA}/NWPU-RESISC45 data.num_workers=16")
-JOB = f"{TRAIN} --configs B1 A1 A0 B0 --seeds 123 2026"
+# cell 5: the current task. Now (job 05): the FINAL TEST EVALUATION. The test suite (about 1 minute), then one background
+# job: first a rehearsal, which scores P_seed42 on validation and must reproduce the committed result, then each of the
+# 21 frozen runs once on the test split. If the rehearsal fails, the test split is not touched.
+# Each result is stored on Hugging Face under molab/<run>/ as soon as its run is scored. No score is printed. Whenever
+# cell 6 says "not running" before the job has ended with exit code 0, run this cell again: the stored runs are skipped,
+# so no run is scored twice. When it has ended, download the notebook as 05_test_21_runs.ipynb.
+# The job starts only on the code of origin/master, which holds the design freeze.
+TEST = (f"{PY} scripts/run_test.py --runs-dir /tmp/rgmfa-test --data-root {DATA}/NWPU-RESISC45 --workers 16 "
+        f"--hf-repo DL-261/rgmfa-runs --hf-prefix molab/")
+JOB = f"{TEST} --rehearse --runs P_seed42 && {TEST}"
 AT_MASTER = ('git fetch -q origin && test "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)" '
-             '&& git log -1 --format="training commit %h: %s"')
+             '&& git log -1 --format="evaluation commit %h: %s"')
 if not DATA_OK:
     print("not run: cell 4 failed")
 elif sh(AT_MASTER, cwd=REPO) != 0:
     print("not run: the clone is not at origin/master. Run cell 2, check that it ends without an exit code, "
           "then run this cell again")
 elif sh(f"{PY} -m pytest -q", cwd=REPO) == 0:
-    sh(f"{PY} scripts/molab/job.py start --name train --dir {JOBS} -- bash -c {shlex.quote(JOB)}", cwd=REPO)
+    sh(f"{PY} scripts/molab/job.py start --name test --dir {JOBS} -- bash -c {shlex.quote(JOB)}", cwd=REPO)
 ```
 
 ```python
 # cell 6: look at the background job. Run it whenever you want to see how far it is.
 INSTALLED  # makes marimo run cell 3 first
-sh(f"{PY} scripts/molab/job.py status --name train --dir {JOBS} --lines 3", cwd=REPO)
-sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -40", cwd=REPO)
+sh(f"{PY} scripts/molab/job.py status --name test --dir {JOBS} --lines 3", cwd=REPO)
+sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/test.log | tail -60", cwd=REPO)
 ```
 
 ### How marimo runs these cells
 
 - marimo re-runs cells on its own. Running cell 1 also runs every cell that uses `sh`, so cells 2 to 6 follow by
   themselves, and a notebook that restarts may run everything again. That is fine: every step is safe to repeat.
-  `job.py start` starts nothing while the job runs, and `run_matrix.py` skips the runs already stored on Hugging Face.
+  `job.py start` starts nothing while the job runs, and `run_matrix.py` and `run_test.py` skip the runs already stored on
+  Hugging Face.
 - Running cell 2 (the pull) does not re-run cell 5. After a pull, run cell 5 yourself. Cell 5 starts nothing while
-  the clone is not at origin/master, so a pull that failed or was forgotten cannot train old code.
+  the clone is not at origin/master, so a pull that failed or was forgotten cannot run old code.
 - A name can be defined in only one cell. Do not copy `sh`, or any `import` line, into another cell.
 - If `/tmp/RG-MFA` is gone when you come back, the session was reset. Run cell 1: it clones again and the rest follows.
 - A run cut off by the end of a session is lost, because its folder in `/tmp` is gone. Running cell 5 in the new session
@@ -175,6 +175,7 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
 | `02b_seed42_b2_a1_a2_p.ipynb` | seed 42 with lambda = 1: B2, A1, A2 and P |
 | `03_seeds_b2_a2_p_a0.ipynb` | seeds 123 and 2026: B2, A2 and P; seed 42: A0. The job stopped after storing three runs; this notebook is the rerun in a new session, which skipped them (same config) and trained the other four |
 | `04_seeds_b1_a1_a0_b0.ipynb` | seeds 123 and 2026: B1, A1, A0 and B0, so that every model has three seeds |
+| `05_test_21_runs.ipynb` | the final test evaluation of the 21 frozen runs (`scripts/run_test.py`, job name `test`) |
 
 ## When something fails
 
@@ -191,3 +192,5 @@ sh(f"grep -h -E '^\\[|^Done|^Saved|^=== |FAILED|Error' {JOBS}/train.log | tail -
 | `[fail] <run>: train.py ended with exit code N; going on with the next run` (cell 6) | that run failed; the runs after it still train, and the job ends with exit code 1 | send the output of cell 6; the traceback is above the line in `storage/jobs/<job>.log` |
 | `not run: the clone is not at origin/master` (cell 5) | cell 2 was not run after Claude's last push, or it failed | run cell 2; it must end without `[exit code N]`; then run cell 5 |
 | `[fail] <run>: ... was trained with another config (...)` (cell 6) | a run of that name exists with other settings, e.g. trained before a config change; it is not skipped and not stored | send the output of cell 6: the stored run is renamed to a variant on Hugging Face, then run cell 5 again |
+| `[fail] P_seed42: ... accuracy differs by up to ...` (cell 6, rehearsal) | this machine does not reproduce the validation result; the job stopped before the test split | send the output; do not start the test another way |
+| `[fail] <run>: ... is not the file that the committed validation report was made from` (cell 6) | a stored file changed after the design freeze | send the output; that run is not scored until it is explained |
