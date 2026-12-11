@@ -1,18 +1,24 @@
 % Owner: All
-% - Synthetic corruptions only; one dataset; one backbone; 3 seeds; no geographic/sensor shift.
 \section{Limitations}
 \label{sec:limitations}
-Synthetic corruptions do not establish generalization across all sensors,
-geographic regions or physical atmospheric conditions. In particular, a uniform
-haze model approximates a uniform veil. Motion blur shares properties with
-Gaussian blur used in training. A single dataset and backbone limit
-external validity and statistical precision. Cross-layer agreement is not a
-calibrated reliability probability; dissimilar features may carry useful
-complementary information. Two-view training and learned fusion may add compute
-or trade clean quality for corruption performance.
+\textbf{Training seeds.} Three seeds are too few to separate a 0.6 pp effect from
+training variation. The pre-specified interval covers the sampling of images only.
 
-The source lists for NWPU-RESISC45~\cite{cheng2017resisc45,neumann2019indomain}
-lack geographic grouping. Duplicate screening can miss related views of the same
-site. Image-level intervals therefore describe the sampled scenes under the
-chosen split. Model-only timings omit decoding, corruption and host-to-device
-transfer, which also contribute to application latency.
+\textbf{Corruptions.} The corruptions are synthetic. Motion blur is related to the Gaussian
+blur used in training, and our haze is a uniform veil without depth or spatial structure,
+so results on it may not carry over to real haze. Since the gain comes from this one family,
+this limits the main claim. Unseen levels are matched in SSIM, which hardly registers a
+uniform shift of intensity; equal similarity is not equal difficulty. The seen levels match
+their targets within 3.4 pp.
+
+\textbf{Data and model.} We use one dataset, one backbone and $224\times224$ inputs. The
+published split lists do not group images by location, and duplicate screening can miss
+different views of one site. The weight $\lambda$ was tuned on B2 and reused for the other
+models, which can favor the baseline.
+
+\textbf{Agreement.} Cross-layer agreement is not a calibrated measure of reliability, and
+different features can be complementary. The threshold of the agreement check was lowered
+before the test, and the check would have failed at its first value.
+
+\textbf{Cost.} Timings cover the forward pass on one laptop GPU, without decoding and data
+transfer.

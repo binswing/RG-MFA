@@ -1,43 +1,33 @@
 % Owner: TV4. Definitions shared by all models, fractions in formulas.
-\subsection{Evaluation Metrics and Scope}
-For $N$ images with true labels $y_j$ and Top-1 predictions
-$\hat y_j=\arg\max_k z_{j,k}$, Accuracy is
-\begin{equation}
- A=\frac{1}{N}\sum_{j=1}^{N}\mathbf{1}[\hat y_j=y_j].
-\end{equation}
-The confusion matrix uses true classes on rows and predicted classes on columns.
-For each class $k$, precision is $TP_k/(TP_k+FP_k)$ and recall is
-$TP_k/(TP_k+FN_k)$. We compute
-\begin{equation}
- F_{1,k}=\frac{2TP_k}{2TP_k+FP_k+FN_k},\qquad
- F_{1,\mathrm{macro}}=\frac{1}{45}\sum_{k=0}^{44}F_{1,k}.
-\end{equation}
-We score each condition over its full split and include all 45 classes.
-A zero denominator gives zero F1. Higher accuracy and Macro-F1 indicate
-better classification. The confusion matrix identifies the class pairs
-that drive a change in either score.
-
-The current repository protocol proposes unseen-family mean Accuracy as the
-primary endpoint for the custom suite, inspired by common-corruption
-benchmarks~\cite{hendrycks2019imagenetc}. This choice is subject to group review before any final
-results are inspected. For corruption families $\mathcal C$ and three severity
-levels, condition averages use equal weights:
+\subsection{Evaluation Metrics and Decision Rules}
+For $N$ images with true labels $y_j$ and Top-1 predictions $\hat y_j$, Accuracy is
+$A=\frac{1}{N}\sum_{j}\mathbf{1}[\hat y_j=y_j]$. Macro-F1 is the unweighted mean of
+the per-class scores
+$F_{1,k}=2TP_k/(2TP_k+FP_k+FN_k)$ over the 45 classes. For a set of corruption
+families $\mathcal C$ with three levels each, conditions are weighted equally:
 \begin{equation}
  A_{\mathcal C}=\frac{1}{3|\mathcal C|}\sum_{c\in\mathcal C}\sum_{s=1}^{3}A_{c,s}.
 \end{equation}
-The initial suite contains three seen and two unseen families, so the overall
-mean is $(9A_{\mathrm{seen}}+6A_{\mathrm{unseen}})/15$, excluding clean images.
-We average Macro-F1 over the corrupted conditions. We also report the lowest
-condition accuracy and the clean-to-corrupted loss in percentage points.
+The \emph{primary endpoint} is $A_{\mathcal C}$ on the two unseen families, because the
+seen families belong to the training distribution of every model from B1 to P. Seen
+accuracy, the mean over all 15 corrupted conditions, clean accuracy and Macro-F1 are
+secondary.
 
-Validation covers clean images and nine seen conditions. For checkpoint
-selection we give equal weight to clean and mean seen validation accuracy.
-Held-out families enter the comparison only after design freeze.
-
-Across training seeds, report the arithmetic mean and sample standard deviation
-with denominator $R-1$, stating $R$. With one seed, between-run SD is undefined.
-For the paired interval, we average each image's correctness difference over
-the chosen conditions and shared training seeds, then resample image IDs with
-replacement (10,000 draws). The percentile interval describes uncertainty over
-images conditional on the observed training seeds. Exact two-sided McNemar
-tests describe discordant predictions separately for each seed and condition.
+The rules were fixed after the validation experiments and before any test image or
+unseen family was scored:
+\begin{itemize}
+  \item H1 (P better than B2) and H3 (P better than A2) are supported if the mean
+  difference on the primary endpoint is positive and its 95\% interval excludes
+  zero. The interval is a percentile bootstrap over test images (10,000 draws) of
+  the correctness differences averaged over conditions and seeds. It therefore
+  describes the uncertainty over images \emph{for the three trained seeds}.
+  \item H4 holds if P loses at most 1 pp of clean accuracy against B2.
+  \item A2 against P says something about agreement only if P's mean agreement
+  changes by at least 0.015 in some layer under motion blur or haze. This threshold
+  was first set to 0.05 and lowered to 0.015 before the test, because the largest
+  change on validation, 0.010, showed that 0.05 was out of proportion.
+\end{itemize}
+Each of the 21 runs was then scored once on the test split, on clean images and 15
+corrupted conditions of 6,298 images each. All other comparisons are exploratory. To
+show the influence of the training seed we also report every difference per seed, and
+an interval that resamples images and seeds together; with three seeds it is rough.

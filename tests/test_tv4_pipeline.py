@@ -193,6 +193,7 @@ def test_measured_report_statistics_and_figures(tmp_path):
     assert float(rows["P"]["clean_accuracy_sd_pct"]) == 0
     assert rows["P"]["unseen_accuracy_mean_pct"] == ""
     assert (out / "paper/tables/main.tex").is_file()
+    assert (out / "paper/architecture/rgmfa_overview.pdf").is_file()
     assert "validation" in (out / "paper/tables/headline.tex").read_text().lower()
     comparison = stats.compare(tmp_path, "val", "P", "B2", 201, 12)
     assert comparison["delta_pp"] == 50

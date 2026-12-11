@@ -64,16 +64,20 @@ def accuracy_figures(runs, out):
             means = [100*np.mean([c["accuracy"] for c in group_cells if c["level_idx"] == s]) for s in range(3)]
             ax.plot([1, 2, 3], means, marker="o", linestyle=style, color=color, label=label)
             label, plotted = None, plotted | {group}            # one legend entry per model
-        values = [100*np.mean([c["accuracy"] for c in cells if c["condition"] == f]) for f in families]
-        width = .8 / len(models)
-        bx.bar(np.arange(len(families)) + (i - (len(models)-1)/2)*width, values, width, color=color, label=model)
+        by_seed = np.array([[100*np.mean([c["accuracy"] for c in r["conditions"] if c["condition"] == f]) for f in families]
+                            for r in reports])
+        values = by_seed.mean(axis=0)
+        bx.errorbar(np.arange(len(families)) + (i - (len(models)-1)/2) * .8 / len(models), values,
+                    yerr=[values - by_seed.min(axis=0), by_seed.max(axis=0) - values], fmt="o", markersize=4, color=color,
+                    elinewidth=1, label=model)                  # points, so the axis need not start at zero
     ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean accuracy over families (%)")
     bx.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families], ylabel="Accuracy (%)")
     handles, _ = ax.get_legend_handles_labels()
     if len(plotted) > 1:
         handles += [Line2D([], [], color="black", linestyle=GROUP_STYLE[g], label=f"{g} families") for g in GROUP_STYLE]
     ax.legend(handles=handles, ncol=min(5, len(handles)), fontsize=8)
-    bx.legend(ncol=min(5, len(models)), fontsize=8)
+    bx.legend(ncol=len(models), fontsize=8, loc="lower center", bbox_to_anchor=(.5, 1), frameon=False)
+    bx.grid(axis="y", linewidth=.4, alpha=.6)
     save(fig, out, "severity")
     save(bars, out, "families")
 

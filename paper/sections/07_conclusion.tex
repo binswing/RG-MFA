@@ -1,8 +1,14 @@
 \section{Conclusion}
 \label{sec:conclusion}
-The proposed gate uses agreement across feature levels to select their weights.
-Its value depends on whether it improves accuracy on held-out corruptions while
-preserving clean accuracy and acceptable inference cost. Paired evaluation
-isolates the effect of agreement from augmentation and multi-scale fusion.
-\IfFileExists{tables/headline.tex}{\input{tables/headline}}{Evidence from trained
-checkpoints is still required to decide whether the prediction holds.}
+We tested whether cross-layer agreement helps a gate to fuse features of corrupted aerial
+images, with the models, the endpoint and the decision rule fixed before the test. RG-MFA
+is 0.62 pp more accurate on unseen corruptions than a consistency-trained ResNet-18, and
+0.68 pp more accurate than the same gate without agreement, for about 1\% more parameters.
+By our rule this supports the hypothesis. The evidence is limited: the gain comes from haze,
+reverses at one of three seeds, and does not survive resampling of the seeds.
+
+Two findings are clearer. Corruption augmentation provides almost all of the robustness,
+and neither multi-scale fusion nor a learned gate adds to it without agreement. And robust
+training on noise, blur and compression makes the network worse under haze than clean
+training does. More seeds, real haze and training corruptions that change contrast are the
+natural next steps.
