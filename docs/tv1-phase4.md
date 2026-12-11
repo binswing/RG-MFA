@@ -106,4 +106,4 @@ Confirm the remaining `(proposed)` protocol items in `docs/protocol.md`:
 
 The test scope is settled: all 21 runs (team leader, 11 December, `docs/decisions.md`).
 
-The full-text checks of `CBCAM` and `IMFF` are done (`docs/novelty_matrix.md`). One paper found on 11 December, MLF2Net_SAGM, still has to be read before the paper's related work is final; it does not affect the freeze.
+The full-text checks of `CBCAM` and `IMFF` are done (`docs/novelty_matrix.md`). One paper found on 11 December, MLF2Net_SAGM, was read in full the same day: it gates the same three stages from pooled features, without an agreement signal or corruption tests, so the claim of the paper holds.
