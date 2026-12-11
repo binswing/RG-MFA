@@ -27,5 +27,5 @@ labels, the references and the citations.
 - Confirm the AI disclosure (`sections/99_ai_disclosure.tex`) as a group.
 - TV1: correct `architecture/rgmfa_overview.pdf`. It shows a second MaxPool between Conv2_x and Conv3_x; ResNet-18 has only the one
   after Conv1. Commit the drawing's source file too.
-- TV1: read the gated fusion module of MLF2Net_SAGM and confirm the sentence about it in `sections/02_related_work.tex`.
+- TV1: check the description of MLF2Net_SAGM in `sections/02_related_work.tex` (notes from the full text in `docs/novelty_matrix.md`).
 - Read the compiled pages: table widths, figure sizes, page breaks, references.
