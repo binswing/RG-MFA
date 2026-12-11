@@ -72,7 +72,7 @@ Cost (H5): P has 1.3 % more parameters than B2 and takes 0.6 % more time at batc
 
 ## Rebuild
 
-With `predictions_test.npz` of the 21 runs in `runs/<run>/` (from `molab/` in `DL-261/rgmfa-runs`):
+The 21 `predictions_test.npz` are in git, in `runs/<run>/` (copies of `molab/` in `DL-261/rgmfa-runs`):
 
 ```sh
 python scripts/aggregate_results.py --split test --efficiency results/tv4_phase4/efficiency_gpu.csv --output-root <new folder>

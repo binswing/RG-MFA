@@ -2,7 +2,38 @@
 
 CO3133 Deep Learning and Applications, group assignment (4 members).
 Robust 45-class aerial scene classification on NWPU-RESISC45 under synthetic corruptions, with a ResNet-18 backbone.
-"RG-MFA" is a working title: check `docs/novelty_matrix.md` before claiming novelty.
+RG-MFA fuses three feature levels with a learned gate that also sees how well the levels agree with each other.
+
+## Results
+
+Accuracy in % on the test split (6,298 images), mean ± SD over the training seeds 42, 123 and 2026. *Seen* are the three corruption
+families used in training (noise, blur, JPEG); *unseen* are motion blur and haze, the primary endpoint.
+
+| Model | What it is | Clean | Seen | Unseen |
+|---|---|---|---|---|
+| B0 | ResNet-18, clean training | 95.33 ± 0.28 | 74.90 ± 0.84 | 78.90 ± 1.80 |
+| B1 | B0 + seen corruptions in training | 95.51 ± 0.06 | 94.03 ± 0.08 | 84.80 ± 0.78 |
+| B2 | B1 + consistency loss (baseline) | 95.56 ± 0.19 | 94.19 ± 0.10 | 84.41 ± 0.90 |
+| A0 | B2 + projection head on `layer4` | 95.48 ± 0.33 | 94.17 ± 0.15 | 84.53 ± 0.43 |
+| A1 | B2 + uniform fusion of three layers | 95.57 ± 0.14 | 94.16 ± 0.06 | 84.57 ± 0.49 |
+| A2 | B2 + learned gate | 95.48 ± 0.17 | 94.02 ± 0.17 | 84.36 ± 0.35 |
+| P | **RG-MFA:** A2 + agreement scores | 95.43 ± 0.12 | 94.00 ± 0.14 | **85.03 ± 0.62** |
+
+- Under the rule fixed before the test, RG-MFA (P) beats B2 on the unseen corruptions by 0.62 pp (95 % interval over images
+  0.41 to 0.83) and A2 by 0.68 pp (0.48 to 0.86), for 1.3 % more parameters.
+- The gain is fragile: it comes from haze, it reverses at one of the three seeds, and an interval that also resamples the seeds
+  includes zero. Most of the robustness comes from training on corruptions (B0 to B1).
+
+Details and limits: [docs/tv3-phase5.md](docs/tv3-phase5.md). All outputs: [results/test/](results/test/README.md).
+
+## Team
+
+| Member | Git author | Main responsibility |
+|---|---|---|
+| TV1 | Ho Quang Minh | Fusion heads, agreement and gate, novelty matrix, paper sections 1 to 3 |
+| TV2 | Nguyen Tran Nhat Chau | Data splits and audit, duplicate removal, corruption suite and its calibration |
+| TV3 (leader) | Nguyễn Tuấn Long| Training, losses, molab jobs, test evaluation, reviews and integration |
+| TV4 | Tran Doan Thanh Tai | Metrics, evaluation pipeline, tables, figures and statistics, paper integration |
 
 ## Repository layout
 
@@ -14,13 +45,13 @@ RG-MFA/
 │   │   ├── train_seen.yaml        seen families, continuous severities (train only)
 │   │   └── eval_suite.yaml        frozen 5 families × 3 levels (+ version, fingerprint)
 │   └── experiments/               one file per row of the ablation matrix
-│       B0  B1  B2  A0*  A1  A1c*  A2  P  X_augmix*      (* = added by the plan review)
+│       B0  B1  B2  A0*  A1  A1c*  A2  P  X_augmix*      (* = optional controls; A1c and X were never trained)
 ├── data/
 │   ├── README.md                  how to download, license, layout
 │   ├── raw/                       images (git-ignored)
 │   └── splits/                    train/val/test/classes.txt, manifest.csv, SHA256SUMS (committed)
 ├── docs/
-│   ├── protocol.md                pre-registered endpoints, selection rule, decision rules, test log
+│   ├── protocol.md                endpoints, selection and decision rules (fixed before the test), test log
 │   ├── decisions.md               decision log; "DESIGN FREEZE" entry unlocks --split test
 │   └── novelty_matrix.md          related-work comparison (TV1)
 ├── rgmfa/                         importable package (pip install -e .)
@@ -36,9 +67,10 @@ RG-MFA/
 │   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs  run_test  seed_sensitivity
 │   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
-├── notebooks/                     EDA / scratch only; nothing the paper depends on
-├── runs/<config>_seed<seed>/      config snapshot, log.csv, eval_*.json, meta.json (weights git-ignored)
-├── results/{tables,figures}/      aggregated outputs (generated)
+├── experiments/index.csv          one row per run: status, config, hardware, hashes, validation and test scores
+├── examples/tv4/                  tiny synthetic predictions to try the evaluator without data
+├── runs/<config>_seed<seed>/      config snapshot, log.csv, eval_*.json, meta.json, predictions_test.npz (weights git-ignored)
+├── results/                       generated outputs; results/test/ holds the final test results
 ├── paper/                         LNCS source; tables/ and figures/ are generated
 └── .github/workflows/tests.yml    CI: pytest on CPU
 ```
@@ -107,7 +139,7 @@ Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
 
 ## Checkpoint storage
 
-Weights and prediction arrays are git-ignored. They are kept in the private Hugging Face repo
+Weights and validation predictions are git-ignored; the 21 `predictions_test.npz` (13 MB) are in git. All of them are kept in the private Hugging Face repo
 [`DL-261/rgmfa-runs`](https://huggingface.co/DL-261/rgmfa-runs) (organization `DL-261`, team members only), under
 the same paths as in `runs/`. Git keeps each run's small files: config, meta, log and evaluation reports.
 
@@ -135,8 +167,8 @@ hf download DL-261/rgmfa-runs --include "B1_seed42/*" --local-dir runs
 Check a downloaded `best.pt` against the committed record. `sha256sum runs/<id>/best.pt` (PowerShell:
 `Get-FileHash runs/<id>/best.pt`) must equal `metadata.checkpoint_sha256` in the run's `eval_val.json`, which is
 also in `experiments/index.csv`. The report tools compare each `.npz` with `paired_predictions_sha256` themselves.
-At the design freeze, tag the repo (`hf repos tag create DL-261/rgmfa-runs design-freeze`), so the test evaluation
-uses exactly the frozen weights. The Hub's commit history keeps anything that is later overwritten.
+The repo is tagged `design-freeze`; the test evaluation used exactly those weights. The Hub's commit history keeps anything
+that is later overwritten.
 
 One-time setup by an organization admin: `hf repos create DL-261/rgmfa-runs --type model --private`. Give members
 who train write access and the others read access. Never put a token in a notebook, a config or git.
@@ -206,16 +238,21 @@ The design is frozen since 2026-12-11 (`docs/decisions.md`): P is the proposed m
 are scored once each on the test split. `scripts/run_test.py` does this on molab ([cell 5](scripts/molab/README.md)): it
 checks every checkpoint against the freeze, rehearses on validation, scores each run once and stores the result next to the
 run in `DL-261/rgmfa-runs`. This was done on 2026-12-11: the results and their limits are in
-[docs/tv3-phase5.md](docs/tv3-phase5.md), the outputs in `results/test/`. To rebuild them, with each run's
-`predictions_test.npz` in `runs/<run>/`:
+[docs/tv3-phase5.md](docs/tv3-phase5.md), the outputs in `results/test/`.
+
+The predictions of the 21 runs and the timing file are in git, so the tables, statistics and figures can be rebuilt on a CPU
+in under a minute, without the weights:
 
 ```sh
-python scripts/benchmark_efficiency.py --runs runs/B2_seed42 runs/A2_seed42 runs/P_seed42 --device cuda
-python scripts/aggregate_results.py --split test --efficiency results/tables/efficiency.csv
-python scripts/stats.py --a P --b B2 --split test
-python scripts/stats.py --a P --b A2 --split test
-python scripts/make_figures.py --split test --data-root data/raw/NWPU-RESISC45 --efficiency results/tables/efficiency.csv
+python scripts/aggregate_results.py --split test --efficiency results/tv4_phase4/efficiency_gpu.csv --output-root results/report_test
+python scripts/stats.py --a P --b B2 --split test --out results/report_test/P_vs_B2.json
+python scripts/stats.py --a P --b A2 --split test --out results/report_test/P_vs_A2.json
+python scripts/make_figures.py --split test --model P --baseline B2 --data-root data/raw/NWPU-RESISC45 --efficiency results/tv4_phase4/efficiency_gpu.csv --out results/report_test/paper/figures
 ```
+
+`--data-root` is only needed for the example images in `errors.pdf`; leave it out if the dataset is not downloaded. The CSV
+files in `results/report_test/tables/` must equal those in `results/test/tables/`. The timing file comes from
+`benchmark_efficiency.py`, which needs the weights; run it only to time the models on another GPU.
 
 The generated bundle contains CSV tables and a standalone paper source tree.
 Compile `results/report_test/paper/main.tex` following the [LNCS instructions](paper/README.md).
@@ -234,4 +271,6 @@ repo described under [Checkpoint storage](#checkpoint-storage).
 
 ## License
 
-Code: `<choose, e.g. MIT>`. Data: CC BY-NC 4.0 (not redistributed here). Pretrained weights: torchvision ImageNet ResNet-18.
+Code: [MIT](LICENSE). It does not cover the Springer files in `paper/` ([THIRD_PARTY.md](paper/THIRD_PARTY.md)) or the images:
+NWPU-RESISC45 is CC BY-NC 4.0 and not redistributed here, apart from the sample images in the figures (Cheng et al., 2017).
+Pretrained weights: torchvision ImageNet ResNet-18.
