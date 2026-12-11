@@ -1,51 +1,141 @@
+% Owner: TV4. Numbers: results/test/ (docs/tv3-phase5.md). Tables main, supporting, ablation and efficiency are generated.
 \section{Results and Discussion}
 \label{sec:results}
 
-\paragraph{Sensitivity of the benchmark.}
-The dataset audit found six cross-split duplicates, including two rotated
-copies. Removing the later-split copy keeps each of those scenes on one
-side of the evaluation boundary. Corruption levels also differ in their
-effect on image structure. In the 450-image calibration sample, mean SSIM at
-the highest severity in suite v2 was 0.628 for Gaussian noise and 0.755 for JPEG.
-Consequently, a single severity average can hide a weakness specific to one
-family. We report both the family breakdown and the equally weighted mean.
-Figure~\ref{fig:calibration} shows how image structure changes across the suite.
+\subsection{Main Comparison}
+Table~\ref{tab:main} gives the test accuracy of all variants. P has the highest mean
+accuracy on the unseen families, 85.03\%. It exceeds B2 by 0.62 pp (95\% interval
+0.41 to 0.83) and A2 by 0.68 pp (0.48 to 0.86), so \textbf{H1 and H3 are supported}
+under the pre-specified rule. P loses 0.14 pp of clean accuracy against B2, and
+\textbf{H4 holds}. On the seen families P is 0.19 pp below B2, and over all 15
+corrupted conditions it is 0.14 pp ahead. Macro-F1 gives the same picture
+(Table~\ref{tab:supporting}).
+
+\input{tables/main}
+\input{tables/supporting}
+
+\subsection{How Stable Is the Gain?}
+Table~\ref{tab:seeds} separates the training seeds. P is ahead of B2 at two seeds and
+1.04 pp behind at the third. The standard deviation over seeds, 1.49 pp, is more than
+twice the mean difference. Once seeds are resampled together with images, the interval
+runs from $-1.00$ to $+1.82$ pp and includes zero; the one against A2 does too. The
+result therefore holds for the models we trained, and three seeds are not enough to
+claim that it would hold for newly trained ones. The comparison with B1, which was not
+planned, shows the same pattern with a smaller mean.
+
+\begin{table}[tb]
+\caption{Difference on the unseen families in pp, per training seed. Images: 95\%
+interval over test images with the three seeds fixed, the pre-specified rule. Images and
+seeds: both resampled (exploratory).}
+\label{tab:seeds}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrcc}
+\toprule
+Comparison & 42 & 123 & 2026 & Mean & Images & Images and seeds\\
+\midrule
+P $-$ B2 & $+1.82$ & $-1.04$ & $+1.08$ & $+0.62$ & $[+0.41,+0.83]$ & $[-1.00,+1.82]$\\
+P $-$ A2 & $+1.41$ & $-0.13$ & $+0.75$ & $+0.68$ & $[+0.48,+0.86]$ & $[-0.11,+1.40]$\\
+P $-$ B1 & $+0.98$ & $-1.38$ & $+1.11$ & $+0.24$ & $[+0.03,+0.44]$ & $[-1.32,+1.25]$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Where the Gain Comes From}
+Figures~\ref{fig:severity} and~\ref{fig:families} break the accuracy down by severity and
+family. Against B2, the gain of P is 1.23 pp on haze and 0.01 pp on motion blur. The
+robust models are almost indistinguishable in every other condition.
+
+Haze also shows a cost of robust training. \emph{B0, trained on clean images only, is the
+most accurate model under haze}: 83.92\%, against 82.13\% for B1, 80.82\% for B2 and
+82.06\% for P. Noise, blur and JPEG degrade local structure, while a uniform veil mainly
+lowers contrast. Training on the first group does not prepare a network for the second,
+and the consistency term increases the loss. P recovers what B2 loses against B1, but it
+does not make the model robust to haze.
 
 \begin{figure}[tb]
 \centering
-\includegraphics[width=.88\linewidth]{calibration.pdf}
-\caption{Mean structural similarity to the clean image on the 450-image calibration sample for suite v2.
-Dashed lines denote families held out of training and model selection.}
-\label{fig:calibration}
+\includegraphics[width=.8\linewidth]{figures/severity.pdf}
+\caption{Accuracy by severity, averaged over families and training seeds. Solid lines:
+seen families. Dashed lines: unseen families.}
+\label{fig:severity}
 \end{figure}
 
-\IfFileExists{tables/coverage.tex}{
-  \input{tables/coverage}
-  \input{tables/main}
-  \input{tables/supporting}
-  \input{tables/ablation}
-  \input{tables/efficiency}
-}{
-  \paragraph{Status of model comparisons.}
-  B0 seed 42 has a recorded validation evaluation under suite v1. The suite-v2
-  comparison tables await re-evaluation of B0 and the remaining model runs.
-}
-\paragraph{Interpreting the comparisons.}
-B0 versus B1 measures the change from corruption augmentation, and B1 versus
-B2 measures the additional effect of consistency training. A1 versus A2 tests
-learned weighting. A2 versus P holds the training objective and feature levels
-fixed while varying the agreement input. An improvement over B2 alone cannot
-attribute a gain to agreement. A gain on seen corruptions accompanied by a
-loss on held-out families would limit the evidence to the training families.
+\begin{figure}[tb]
+\centering
+\includegraphics[width=.95\linewidth]{figures/families.pdf}
+\caption{Accuracy by corruption family, averaged over the three levels. Points: mean over
+the training seeds. Vertical lines: range over the seeds.}
+\label{fig:families}
+\end{figure}
 
-\newcommand{\resultfigure}[2]{\IfFileExists{figures/#1.pdf}{
-  \begin{figure}[tb]\centering\includegraphics[width=.92\linewidth,height=.65\textheight,keepaspectratio]{figures/#1.pdf}
-  \caption{#2}\end{figure}}{}}
-\resultfigure{severity}{Accuracy by severity, averaged equally over corruption families and training seeds.
-Solid lines: seen families; dashed lines: held-out families. The two groups are never averaged together.}
-\resultfigure{families}{Clean accuracy and mean accuracy by corruption family.}
-\resultfigure{confusion_seen}{Row-normalized confusion on the seen corruption families, over their levels and available seeds.}
-\resultfigure{confusion_unseen}{Row-normalized confusion on the held-out corruption families, over their levels and available seeds.}
-\resultfigure{gates}{Mean layer weights by corruption family, averaged over images, levels and seeds.}
-\resultfigure{latency}{Clean accuracy and batch-one model-only inference latency on the same checkpoint.}
-\resultfigure{errors}{Matched examples from the lowest shared seed. Within each outcome, the first available condition and lexicographically first image ID determine the example.}
+\subsection{Ablation}
+Table~\ref{tab:ablation} changes one component at a time. Corruption augmentation
+(B0 to B1) adds 19.13 pp on the seen and 5.90 pp on the unseen families, far more than
+any other step. The consistency term adds 0.16 pp on the seen families and costs 0.38 pp
+on the unseen ones. The projection head (A0) and uniform fusion of three scales (A1)
+change little: multi-scale features alone do not help here. A learned gate without
+agreement (A2) is 0.22 pp below uniform fusion on the unseen families. Adding the three
+agreement scores, 384 parameters, turns this into the gain of 0.68 pp.
+
+\input{tables/ablation}
+
+\subsection{Agreement and Gate Behavior}
+The condition for reading H3 as evidence about agreement is met: averaged over images,
+levels and seeds, P's agreement in \texttt{layer2} changes by $-0.037$ under haze and by
+$-0.017$ under motion blur, against at most 0.010 for the seen families. With the first
+threshold of 0.05 it would not have been met. The changes are small next to the spread
+between images, whose standard deviation on validation is 0.13 to 0.18.
+
+The gate reacts in the same direction (Fig.~\ref{fig:gates}). Under haze the mean weight
+of \texttt{layer2} falls from 0.31 to 0.25 in P and from 0.31 to 0.27 in A2. The fall is
+larger in P at seeds 42 and 2026, where P is more accurate than A2, and larger in A2 at
+seed 123, where it is not. This fits the idea that agreement helps the gate to discount a
+degraded shallow layer, but three seeds cannot establish it.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=.75\linewidth]{figures/gates.pdf}
+\caption{Mean gate weight of each layer in P, averaged over images, levels and seeds.}
+\label{fig:gates}
+\end{figure}
+
+\subsection{Error Analysis}
+Over both unseen families and the three seeds, P corrects 4,761 predictions that B2 gets
+wrong and breaks 4,057 that B2 gets right; on haze alone the counts are 2,839 and 2,139.
+These counts contain the same images under several conditions. The net gain is the small
+difference between two large groups, which is in line with the variation over seeds. Under
+haze the most frequent errors are the same for B2 and P: \emph{forest} is read as
+\emph{sea ice} or \emph{desert}, \emph{dense residential} as \emph{industrial area}, and
+\emph{freeway} as \emph{runway}. P gains most recall on \emph{medium residential} and
+\emph{forest} (about 6 pp each) and loses most on \emph{wetland} and \emph{palace} (about
+3 pp each). Figure~\ref{fig:errors} shows one example of each outcome.
+
+\begin{figure}[tb]
+\centering
+\includegraphics[width=.95\linewidth]{figures/errors.pdf}
+\caption{Corrected, broken and shared errors of P against B2 at seed 42. For each
+outcome the first condition and image in a fixed order are shown; they were not selected
+by hand.}
+\label{fig:errors}
+\end{figure}
+
+\subsection{Cost}
+P has 1.33\% more parameters than B2. On one laptop GPU a forward pass takes 0.6\% longer
+at batch size 64 and 5 to 7\% longer at batch size 1, with the same peak memory
+(Table~\ref{tab:efficiency}). Both effects are small next to the cost of two-view
+training, which every model from B1 on shares.
+
+\input{tables/efficiency}
+
+\subsection{Answers to the Research Questions}
+\textbf{RQ1:} without robust training, accuracy falls from 95.33\% on clean images to
+between 54.82\% and 72.75\% at the strongest level of each family.
+\textbf{RQ2:} with the projection head controlled, multi-scale fusion alone gives no
+measurable gain.
+\textbf{RQ3:} a learned gate does not improve on uniform fusion; adding agreement improves
+the gate on the unseen families under our rule, with strong variation over seeds.
+\textbf{RQ4:} the consistency term helps slightly on seen corruptions and hurts on unseen
+ones.
+\textbf{RQ5:} the gain of RG-MFA over B2 appears on haze and not on motion blur, at about
+1\% more parameters and little extra time.

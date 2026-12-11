@@ -39,3 +39,5 @@ Thumbs.db
 .idea/
 
 CLAUDE.md
+# full report bundles with a copy of the paper (aggregate_results.py); the committed results are in results/test/
+results/report_*/

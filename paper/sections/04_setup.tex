@@ -1,7 +1,72 @@
 % Owner: TV2 + TV3
-% - Dataset, split lists + manifest hash, near-duplicate handling.
-% - Corruption suite table (family, parameter, levels, seen/unseen), implementation details.
-% - Baselines and ablations B0-P (+A0, A1c), training config table, selection rule, seeds, hardware, GPU-hours.
 \section{Experimental Setup}
 \label{sec:setup}
-TODO.
+\paragraph{Dataset and preprocessing.}
+NWPU-RESISC45 contains 31,500 RGB images of $256\times256$ pixels in 45 scene
+classes~\cite{cheng2017resisc45}. We use published 60/20/20 split
+lists~\cite{neumann2019indomain} and remove six images whose copy lies in another
+split, two of them rotated copies. Candidates came from exact hashes and from
+perceptual hashes over flips and rotations, and were confirmed visually. The
+image in the later split is removed, so the training set is unchanged
+(Table~\ref{tab:data}). Images are resized to $224\times224$ without cropping and
+normalized with the ImageNet mean and standard deviation. Random flips and
+right-angle rotations are used in training only.
+
+\begin{table}[tb]
+\caption{Data after duplicate removal. The split lists are not stratified by class.}
+\label{tab:data}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Split & Images & Images per class & Removed\\
+\midrule
+Training & 18,900 & 391--460 & 0\\
+Validation & 6,296 & 117--178 & 4\\
+Test & 6,298 & 115--169 & 2\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Corruption suite.}
+Gaussian noise, Gaussian blur and JPEG compression are \emph{seen} families: they
+are used in training and in model selection. Motion blur and a uniform haze veil
+are \emph{unseen}: no model was trained, tuned or selected on them. Each family has
+three levels (Table~\ref{tab:suite}). The seen levels were set so that B0 loses
+about 5, 20 and 40 percentage points (pp) of validation accuracy. The unseen levels
+were set without any model, by matching their mean structural similarity (SSIM) to
+that of the seen families at the same level. Corruptions act on the resized 8-bit
+image. Their randomness is keyed by the image, the family and the level, so every
+model and every training seed is tested on identical corrupted images.
+
+\begin{table}[tb]
+\caption{Corruption suite. B0 loss: accuracy lost on validation in pp at L1/L2/L3,
+mean over three seeds. SSIM: mean similarity to the clean image on 450 test images. $^{*}$Unseen family.}
+\label{tab:suite}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+Family & Parameter & L1/L2/L3 & B0 loss & SSIM\\
+\midrule
+Gaussian noise & std.\ dev. & 0.02/0.035/0.05 & 3.6/18.1/37.4 & 0.89/0.75/0.63\\
+Gaussian blur & std.\ dev.\ (px) & 0.9/1.5/2.3 & 4.1/16.6/38.7 & 0.92/0.81/0.68\\
+JPEG & quality & 25/14/9 & 5.3/20.1/42.1 & 0.88/0.82/0.76\\
+\midrule
+Motion blur$^{*}$ & length (px) & 5/8/11 & \NA & 0.90/0.78/0.69\\
+Haze$^{*}$ & opacity & 0.26/0.41/0.55 & \NA & 0.90/0.80/0.69\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Models and training.}
+B0 is trained on clean images. B1 adds a second, corrupted view of every image,
+with the family drawn uniformly and the severity drawn from a continuous range:
+noise 0.015--0.05, blur 0.6--2.3 pixels, JPEG quality 9--30. B2 adds the
+consistency term with $\lambda=1$, chosen from $\{1,4,12\}$ on B2 by validation
+accuracy and reused for A0, A1, A2 and P. All models start from ImageNet weights
+and train for 25 epochs with AdamW, batch size 32, weight decay $10^{-4}$, learning
+rates of $10^{-4}$ for the backbone and $5\times10^{-4}$ for the head, one warm-up
+epoch and cosine decay, in mixed precision. Each variant is trained with seeds 42,
+123 and 2026 on one GPU type (NVIDIA RTX PRO 6000 Blackwell, PyTorch 2.11), which
+takes about 0.47 GPU-hours per run and 0.31 for B0. The kept checkpoint maximizes
+the mean of clean and seen-corruption validation accuracy.

@@ -15,8 +15,12 @@ METRICS = ("clean_accuracy", "seen_accuracy", "unseen_accuracy", "mean_corrupted
            "accuracy_drop_pp", "selection_score")
 
 
+SPLIT_NAME = {"val": "validation", "test": "test"}
+
+
 def measured_table(path, caption, headers, rows):
-    lines = [r"\begin{table}[tb]", r"\caption{" + caption + "}", r"\centering",
+    """An LNCS table with the label tab:<file name>."""
+    lines = [r"\begin{table}[tb]", r"\caption{" + caption + "}", r"\label{tab:" + path.stem + "}", r"\centering",
              r"\begin{tabular}{l" + "r" * (len(headers) - 1) + "}", r"\toprule",
              " & ".join(headers) + r"\\", r"\midrule"]
     lines.extend(" & ".join(row) + r"\\" for row in rows)
@@ -86,11 +90,11 @@ def summaries(runs, split, tables, tex):
         main.append(row)
     for name, rows in [("main_results", main), ("conditions", conditions), ("severity", severity), ("run_index", provenance)]:
         write_csv(tables / f"{name}.csv", rows)
-    for filename, metrics, headers in [
-        ("main", METRICS[:4], ["Clean", "Seen", "Unseen", "Overall"]),
-        ("supporting", METRICS[4:7], ["Clean F1", "Seen F1", "Corrupted F1"])]:
-        measured_table(tex / f"{filename}.tex", f"{split.capitalize()} scores in percent. "
-                       r"Mean $\pm$ sample SD across training seeds when available.",
+    for filename, score, metrics, headers in [
+        ("main", "Accuracy", METRICS[:4], ["Clean", "Seen", "Unseen", "Overall"]),
+        ("supporting", "Macro-F1", METRICS[4:7], ["Clean", "Seen", "Overall"])]:
+        measured_table(tex / f"{filename}.tex", f"{score} on the {SPLIT_NAME[split]} split in percent: "
+                       r"mean $\pm$ sample SD over $R$ training seeds. Overall averages all corrupted conditions.",
                        ["Model", "$R$"] + headers,
                        [[r["model_id"], str(r["n_seeds"])] + [formatted[r["model_id"], m] for m in metrics] for r in main])
 
@@ -143,7 +147,8 @@ def aggregate(root, split, out, efficiency=None):
                     analysis.append(f"Against {a}, P changed the validation selection score by {row['selection_score_delta_pp']:+.2f} "
                                     f"percentage points across {len(shared)} paired training seeds.")
         write_csv(tables / "ablation.csv", ablation)
-        measured_table(tex / "ablation.tex", "Later minus earlier accuracy in percentage points on matched seeds.",
+        measured_table(tex / "ablation.tex", f"Ablation on the {SPLIT_NAME[split]} split: accuracy of the later model minus the earlier one in "
+                       "percentage points, over $R$ matched seeds.",
                        ["Earlier", "Later", "$R$", "Clean", "Seen", "Unseen"], ablation_tex)
         timing_tex = []
         if efficiency:
@@ -154,7 +159,8 @@ def aggregate(root, split, out, efficiency=None):
                 timing_tex.append([r["model_id"], r["batch_size"], f"{int(r['total_params'])/1e6:.2f}",
                                    f"{float(r['latency_ms_per_image']):.2f}", f"{float(peak):.2f}" if peak else r"\NA"])
         if timing_tex:
-            measured_table(tex / "efficiency.tex", "Model-only forward timing. Peak allocated GPU memory in GiB.",
+            measured_table(tex / "efficiency.tex", "Cost of a forward pass on one " + str(timing[0]["device"]).replace("_", " ") + " at "
+                           + str(timing[0]["dtype"]).upper() + ": time per image and peak allocated GPU memory.",
                            ["Model", "Batch", "Params (M)", "ms/image", "GiB"], timing_tex)
         else:
             (tex / "efficiency.tex").write_text("Hardware timing was unavailable for this comparison.\n", encoding="utf-8")

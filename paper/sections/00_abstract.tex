@@ -1,14 +1,19 @@
 \begin{abstract}
-Aerial scenes can share local textures while differing in spatial layout. We
-investigate whether agreement between feature levels helps a ResNet-18 classifier
-choose which scales to emphasize when image quality deteriorates. RG-MFA uses
-three projected feature levels and a learned gate conditioned on their
-agreement. The evaluation uses NWPU-RESISC45 with three seen corruption families
-and two families held out of training and selection. The audited split contains
-18,900 training, 6,296 validation and 6,298 test images after duplicate removal.
-Comparisons with uniform fusion, learned gating without agreement and a
-consistency-trained baseline isolate the proposed mechanism.
-\IfFileExists{tables/headline.tex}{\input{tables/headline}}{Comparative
-measurements under suite v2 are pending. The present draft establishes the evaluation protocol.}
-\keywords{Remote sensing \and Scene classification \and Corruption robustness}
+Aerial scene classifiers lose accuracy when noise, blur, compression or haze
+degrades the image. We ask whether agreement between feature levels helps a
+ResNet-18 classifier decide which scales to trust. RG-MFA projects three feature
+levels to a common space and fuses them with a learned gate that also receives
+their leave-one-out cosine agreement. We evaluate on NWPU-RESISC45 with three
+corruption families seen in training and two, motion blur and haze, held out of
+training and model selection. The endpoint, the decision rule and the models were
+fixed before the test split was scored once, for seven model variants and three
+training seeds. RG-MFA reaches 85.03\% mean accuracy on the unseen families, 0.62
+percentage points above a consistency-trained baseline (95\% image-bootstrap
+interval 0.41 to 0.83) and 0.68 points above the same gate without agreement (0.48
+to 0.86). Both comparisons meet the pre-specified rule. The gain is fragile: it
+comes from haze, it reverses at one of the three seeds, and an interval that also
+resamples the seeds includes zero. Corruption augmentation provides almost all of
+the robustness, but every augmented model is less accurate under haze than the
+network trained on clean images.
+\keywords{Remote sensing \and Scene classification \and Corruption robustness \and Multi-scale fusion}
 \end{abstract}

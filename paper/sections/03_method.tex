@@ -1,10 +1,121 @@
 % Owner: TV1 + TV3
-% - Feature taps + projection (Eq. h_i), leave-one-out agreement (Eq. a_i), gate, fusion, classifier.
-% - Two-view training: CE + lambda * JS. Architecture figure.
-% - Parameter / FLOP overhead of the head.
-% - Frame a_i as an explicit cue, not new information: the gate already sees [h2;h3;h4] and a_i is a function
-%   of them, so P vs A2 tests an inductive bias. Say that a_i is ~0 at initialisation (separate projections)
-%   and show its trained distribution per condition (protocol section 5, agreement check).
 \section{Proposed Method}
 \label{sec:method}
-TODO.
+
+Image corruptions need not affect all feature levels equally. A standard ResNet-18 classifier~\cite{he2016resnet} relies solely on its final stage, \texttt{layer4}, and cannot rebalance shallow and deep representations per image. We therefore formulate Reliability-Gated Multi-Scale Feature Aggregation (RG-MFA) on top of a ResNet-18 backbone, as illustrated in Fig.~\ref{fig:rgmfa_overview}.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\textwidth]{architecture/rgmfa_overview.pdf}
+  \caption{Overall architecture of RG-MFA (variant P). Feature maps from \texttt{layer2}--\texttt{layer4} of ResNet-18 (Conv3\_x--Conv5\_x) are projected to a shared 128-dimensional space, scored by leave-one-out cross-layer agreement, and combined through a simplex-constrained MLP gate before a 45-way linear classifier.}
+  \label{fig:rgmfa_overview}
+\end{figure}
+
+\subsection{Multi-Scale Feature Extraction and Projection}
+Given an RGB aerial image $x \in \mathbb{R}^{3 \times 224 \times 224}$, we extract three intermediate feature maps $\{F_2, F_3, F_4\}$ from \texttt{layer2}, \texttt{layer3}, and \texttt{layer4} of a ResNet-18 backbone~\cite{he2016resnet} pretrained on ImageNet~\cite{russakovsky2015imagenet}. Their channel-spatial dimensions are $128 \times 28 \times 28$, $256 \times 14 \times 14$, and $512 \times 7 \times 7$, respectively.
+
+To align channel dimensions and feature magnitudes across depths, each map $F_i$ passes through an independent Projection Block, shown in Fig.~\ref{fig:rgmfa_blocks}a. Spatial dimensions are aggregated via Global Average Pooling (GAP)~\cite{lin2014nin}, linearly projected to a shared dimension $d = 128$, and normalized with Layer Normalization~\cite{ba2016layernorm}:
+\begin{equation}
+  h_i = \mathrm{LayerNorm}\!\left(W_i\,\mathrm{GAP}(F_i) + b_i\right) \in \mathbb{R}^{d}, \qquad i \in \{2, 3, 4\},
+  \label{eq:projection}
+\end{equation}
+where $W_i \in \mathbb{R}^{d \times C_i}$ and $b_i \in \mathbb{R}^{d}$ are scale-specific projection parameters.
+
+\begin{figure}[tb]
+  \centering
+  \begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{architecture/projection_block.pdf}
+    \\[-0.2em]{\small (a) Projection Block}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.47\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{architecture/agreement_block.pdf}
+    \\[-0.2em]{\small (b) Leave-One-Out Agreement Block}
+  \end{minipage}
+  \caption{Core modules of RG-MFA: (a) per-scale GAP--Linear--LayerNorm projection into $\mathbb{R}^{128}$, and (b) leave-one-out cosine agreement $a_i$ comparing each projected depth with the mean of the other two depths.}
+  \label{fig:rgmfa_blocks}
+\end{figure}
+
+\subsection{Leave-One-Out Cross-Layer Agreement}
+After projection into the shared 128-dimensional space, the Agreement Block in Fig.~\ref{fig:rgmfa_blocks}b quantifies how consistently each depth aligns with the remaining two depths. For each $i \in \{2, 3, 4\}$, we compute the leave-one-out reference mean $\bar{h}_{-i}$ and its cosine similarity with $h_i$:
+\begin{equation}
+  \bar{h}_{-i} = \frac{1}{2}\sum_{j \in \{2,3,4\} \setminus \{i\}} h_j, \qquad
+  a_i = \frac{h_i^{\top}\bar{h}_{-i}}{\max\!\left(\|h_i\|_2\,\|\bar{h}_{-i}\|_2,\;\epsilon\right)} \in [-1, 1],
+  \label{eq:agreement}
+\end{equation}
+with $\epsilon = 10^{-6}$. Cosine normalization is executed in \texttt{float32} to preserve numerical stability under automatic mixed precision training.
+
+Excluding $h_i$ from its own reference eliminates the upward self-inclusion bias of an all-scale mean, under which three mutually orthogonal vectors still yield cosine similarity above $0.5$. Because the three projection blocks are initialized independently, $a_i$ starts near zero and becomes structured only as training aligns the projected spaces. Furthermore, because the gate already receives $[h_2; h_3; h_4]$, the scalars $a_i$ act as an explicit inductive bias rather than strictly new information. Comparing A2 with P tests whether this inductive bias improves robustness.
+
+\subsection{Agreement-Conditioned Gated Fusion and Ablation Variants}
+We concatenate the projected features and agreement scores into the
+$3d+3$-dimensional vector $u = [h_2; h_3; h_4; a_2; a_3; a_4]$.
+A two-layer MLP uses this vector as input, with hidden width 128 and
+GELU activation~\cite{hendrycks2016gelu}. A softmax produces
+simplex-constrained scale weights $g = (g_2, g_3, g_4)$:
+\begin{equation}
+  g = \mathrm{softmax}\!\left(W_g\,\mathrm{GELU}(W_u u + b_u) + b_g\right) \in \Delta^2, \qquad
+  h = \sum_{i \in \{2,3,4\}} g_i h_i \in \mathbb{R}^{d},
+  \label{eq:gate}
+\end{equation}
+satisfying $\sum_{i \in \{2,3,4\}} g_i = 1$ and $g_i \ge 0$. Both the softmax and weighted summation are computed in \texttt{float32} under mixed precision to avoid half-precision rounding drift. A single linear layer then maps the fused representation $h \in \mathbb{R}^{128}$ to class logits $z \in \mathbb{R}^{45}$ corresponding to the 45 scene categories of NWPU-RESISC45~\cite{cheng2017resisc45}.
+
+To isolate each architectural choice under identical backbone, optimizer, and data budgets, we define a controlled sequence of fusion heads:
+\begin{itemize}
+  \item B0--B2 (\texttt{layer4}): standard ResNet-18 linear head on 512-dimensional \texttt{layer4} features, differing only in training objective.
+  \item A0 (\texttt{layer4\_proj}): applies Eq.~\eqref{eq:projection} to \texttt{layer4} alone, separating the effect of the 128-dimensional projection bottleneck from multi-scale fusion.
+  \item A1 (\texttt{uniform}): replaces learned gating with fixed uniform averaging, $h = \frac{1}{3}(h_2 + h_3 + h_4)$.
+  \item A2 (\texttt{gate}): applies the same two-layer MLP gate in Eq.~\eqref{eq:gate} without agreement scores, using $u = [h_2; h_3; h_4] \in \mathbb{R}^{384}$.
+  \item P (\texttt{agreement\_gate}): full RG-MFA model conditioning the gate on both projected features and leave-one-out agreement scores.
+\end{itemize}
+
+\subsection{Two-View Training Objective and Gate-Collapse Mitigation}
+All robust models from B1 through P are trained on paired views $(x, \tilde{x})$ of each training sample, where $\tilde{x}$ is generated by applying a randomly sampled seen corruption family among Gaussian noise, Gaussian blur, and JPEG compression. Let $z_c, z_a \in \mathbb{R}^{45}$ denote the logits and $p_c = \mathrm{softmax}(z_c)$, $p_a = \mathrm{softmax}(z_a)$ the predicted distributions for clean and corrupted views. Following consistency training in AugMix~\cite{hendrycks2020augmix}, the loss combines two-view cross-entropy, Jensen--Shannon (JS) divergence~\cite{lin1991divergence}, and a batch-marginal gate-balance penalty:
+\begin{equation}
+  \mathcal{L} = \underbrace{\frac{1}{2}\big(\mathrm{CE}(z_c, y) + \mathrm{CE}(z_a, y)\big)}_{\mathcal{L}_{\mathrm{CE}}}
+  + \lambda\,\underbrace{\mathrm{JS}(p_c \parallel p_a)}_{\mathcal{L}_{\mathrm{JS}}}
+  + \beta\,\underbrace{\mathrm{KL}\!\left(\bar{g} \;\middle\|\; \mathcal{U}\right)}_{\mathcal{L}_{\mathrm{bal}}},
+  \label{eq:loss}
+\end{equation}
+where $m = \frac{1}{2}(p_c + p_a)$ defines
+\begin{equation}
+  \mathrm{JS}(p_c \parallel p_a) = \frac{1}{2}\,\mathrm{KL}(p_c \parallel m) + \frac{1}{2}\,\mathrm{KL}(p_a \parallel m).
+  \label{eq:js}
+\end{equation}
+Here $\bar{g}$ is the mini-batch mean gate over the concatenated clean and
+corrupted views, and $\mathcal{U} = (\tfrac{1}{3}, \tfrac{1}{3}, \tfrac{1}{3})$
+is uniform over three depths. Based on validation selection for B2, we set
+$\lambda = 1$ for B2 and A0--P and $\lambda = 0$ for B1.
+
+In the gate-health pilots, an unregularized gate collapsed onto
+\texttt{layer4} during the first epoch. We initialize each entry of $W_g$
+from a normal distribution with mean zero and standard deviation $10^{-3}$,
+and set $b_g=0$. We use $\beta=0.25$ for A2 and P and zero for non-gated
+variants. The penalty on $\bar{g}$ encourages the use of all three depths
+across the batch while allowing sample-specific weights.
+
+\subsection{Parameter Overhead}
+All variants share a ResNet-18 backbone with 11,176,512 parameters
+(Table~\ref{tab:params}). RG-MFA adds 148,611 parameters ($1.33\%$)
+relative to B2 and 384 parameters ($3 \times 128$) relative to A2.
+Section~\ref{sec:results} reports the measured cost.
+
+\begin{table}[tb]
+  \caption{Exact parameter counts of evaluated ResNet-18 variants with $45$ classes, projection width $d=128$, and gate hidden width $128$.}
+  \label{tab:params}
+  \centering
+  \setlength{\tabcolsep}{6pt}
+  \begin{tabular}{llrrr}
+    \toprule
+    ID & Fusion Head & Total Params & Head Params & $\Delta$ vs.\ \texttt{layer4} \\
+    \midrule
+    B0--B2 & \texttt{layer4} & 11,199,597 & 23,085 & \NA \\
+    A0 & \texttt{layer4\_proj} & 11,248,237 & 71,725 & $+48{,}640$ ($+0.43\%$) \\
+    A1 & \texttt{uniform} & 11,298,157 & 121,645 & $+98{,}560$ ($+0.88\%$) \\
+    A2 & \texttt{gate} & 11,347,824 & 171,312 & $+148{,}227$ ($+1.32\%$) \\
+    P & \texttt{agreement\_gate} & 11,348,208 & 171,696 & $+148{,}611$ ($+1.33\%$) \\
+    \bottomrule
+  \end{tabular}
+\end{table}

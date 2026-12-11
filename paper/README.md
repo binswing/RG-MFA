@@ -1,30 +1,31 @@
 # Building the LNCS paper
 
-The official Springer class and bibliography style ship with the source. Their
-provenance and checksums are in [THIRD_PARTY.md](THIRD_PARTY.md).
-Keep the class, margins and font sizes as supplied.
+`main.tex` is the only entry point. The official Springer class and bibliography style ship with the source; their
+provenance and checksums are in [THIRD_PARTY.md](THIRD_PARTY.md). Keep the class, the margins and the font sizes as
+supplied.
 
-Compile `member4.tex` for the evaluation-only draft, or `main.tex` to integrate
-all four members' sections. For measured results, first run
-the evaluation, aggregation and figure commands in the [project README](../README.md),
-then compile the generated paper directory under `results/report_val/` or
-`results/report_test/`. Each generated directory includes the sections, references,
-tables and available figures. Share that directory with the other authors or zip
-its contents for Overleaf. Choose `main.tex` and pdfLaTeX. Local commands:
+The text is in `sections/`, the architecture figures are in `architecture/`. The result tables and figures are generated
+from the 21 test reports, so the paper is compiled in a generated folder. From the repository root, with each run's
+`predictions_test.npz` in `runs/<run>/` ([docs/tv3-phase5.md](../docs/tv3-phase5.md), "Rebuild"):
 
 ```sh
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-bibtex main
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
+python scripts/aggregate_results.py --split test --efficiency results/tv4_phase4/efficiency_gpu.csv --output-root results/report_test
+python scripts/make_figures.py --split test --model P --baseline B2 --data-root data/raw/NWPU-RESISC45 --efficiency results/tv4_phase4/efficiency_gpu.csv --out results/report_test/paper/figures
+cd results/report_test/paper
+pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```
 
-The source uses the audited split counts and the committed corruption calibration.
-To regenerate the calibration plot from TV2's CSV, run
-`python scripts/make_figures.py --calibration --out <fresh-path.pdf>` from the repository root.
-The abstract and results distinguish these measurements from classifier performance.
-Review paired statistics and illustrative errors before writing causal explanations.
-TV1 owns the introduction, related work and method. TV2 and TV3 own dataset and
-training setup. Before submission, integrate their sections, author names, final
-results and disclosure. Inspect the compiled pages, table widths, citations and
-figure labels. Submit the final PDF with the code and checkpoint access instructions.
+Without a local LaTeX installation, zip `results/report_test/paper/` and upload it to Overleaf (New Project → Upload
+Project, compiler pdfLaTeX).
+
+The numbers in the text are written by hand. `tests/test_paper.py` compares them with `results/test/` and checks the
+labels, the references and the citations.
+
+## Before submission
+
+- Replace the group credit in `main.tex` with the authors' names and affiliations.
+- Confirm the AI disclosure (`sections/99_ai_disclosure.tex`) as a group.
+- TV1: correct `architecture/rgmfa_overview.pdf`. It shows a second MaxPool between Conv2_x and Conv3_x; ResNet-18 has only the one
+  after Conv1. Commit the drawing's source file too.
+- TV1: read the gated fusion module of MLF2Net_SAGM and confirm the sentence about it in `sections/02_related_work.tex`.
+- Read the compiled pages: table widths, figure sizes, page breaks, references.

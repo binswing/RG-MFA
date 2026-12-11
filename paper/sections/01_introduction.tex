@@ -1,7 +1,28 @@
 % Owner: TV1
-% - Why corruption robustness matters for aerial scene classification (sensor noise, compression, blur, haze).
-% - Gap: does cross-layer agreement help dynamic multi-scale fusion under UNSEEN corruptions?
-% - Contributions as testable statements; no 'novel' claim the novelty matrix cannot back.
 \section{Introduction}
 \label{sec:introduction}
-TODO.
+
+High-resolution remote sensing scene classification supports land-use mapping, urban monitoring, and disaster response~\cite{cheng2017resisc45,huang2025rsfm}. Although convolutional neural networks such as ResNet-18~\cite{he2016resnet} achieve strong accuracy on clean aerial benchmarks, operational imagery frequently suffers from sensor noise, optical or motion blur, aggressive compression, and atmospheric haze. Under such corruptions, classification accuracy degrades sharply, especially when test-time distortion families are absent from training~\cite{hendrycks2019imagenetc,mei2023robustness,li2025reobench}.
+
+Standard single-scale classifiers rely exclusively on the deepest feature map, \texttt{layer4}, leaving no mechanism to rebalance representations when image quality varies. Corruptions may affect the feature hierarchy unevenly: we expect additive noise and heavy JPEG blocking to disrupt local textures in shallow layers, and blur and haze to attenuate fine edges while partly preserving the coarse layout seen by deeper layers. Prior work improves corruption robustness mainly at the input and loss levels through augmentation and prediction consistency~\cite{hendrycks2020augmix}, while recent remote sensing multi-scale architectures evaluate only on clean splits~\cite{liu2026mdcmobilenetv3,yuan2026imff,xu2026cbcam}. Meanwhile, studies on multi-exit networks show that disagreement across intermediate layers increases under common corruptions~\cite{mehra2022multiexit}. This raises a focused empirical question: Does supplying an explicit cross-layer agreement signal to an adaptive multi-scale fusion gate improve robustness on corrupted aerial scenes?
+
+To answer this question under controlled conditions, we design Reliability-Gated Multi-Scale Feature Aggregation (RG-MFA), a lightweight fusion head built on ResNet-18. RG-MFA projects intermediate features from \texttt{layer2}, \texttt{layer3}, and \texttt{layer4} into a shared 128-dimensional space, measures leave-one-out cosine agreement across depths, and conditions a simplex-constrained gate on both projected features and agreement scores. Rather than claiming dynamic weighting or remote sensing corruption benchmarking as first-of-its-kind inventions, we structure the study as a controlled evaluation on the audited NWPU-RESISC45 split~\cite{cheng2017resisc45,neumann2019indomain} with 18,900 training, 6,296 validation, and 6,298 test images after cross-split duplicate removal. The experiments address five research questions:
+\begin{enumerate}
+  \item RQ1: How severely do Top-1 Accuracy and Macro-F1 of ResNet-18 degrade across corruption families and severity levels?
+  \item RQ2: Under identical robust training, does multi-scale aggregation outperform a single-scale \texttt{layer4} head once the 128-dimensional projection capacity is controlled via variant A0?
+  \item RQ3: Does an input-conditioned gate (A2) improve over uniform averaging (A1), and does adding explicit cross-layer agreement (P) provide further gains over A2?
+  \item RQ4: Does Jensen--Shannon consistency regularization (B2) improve robustness beyond corruption augmentation alone (B1)?
+  \item RQ5: Do any gains generalize to held-out unseen corruption families, namely motion blur and synthetic haze, and at what parameter and latency cost?
+\end{enumerate}
+
+Our contributions are three testable components aligned with the evaluation protocol in Sections~\ref{sec:setup} and~\ref{sec:results}:
+\begin{itemize}
+  \item RG-MFA, a multi-scale fusion head using leave-one-out cosine agreement
+  and a gate-balance regularizer to mitigate early collapse onto \texttt{layer4}.
+  It adds 148,611 parameters over B2 and 384 over the gate without agreement.
+  \item A deterministic corruption protocol on the audited NWPU-RESISC45
+  split. It reserves two corruption families for test and limits model
+  selection to clean and seen validation performance.
+  \item A multi-seed ablation study across seven controlled variants, B0--B2, A0--A2, and P, isolating the individual effects of corruption augmentation, consistency training, projection bottleneck, multi-scale fusion, learned gating, and explicit cross-layer agreement.
+\end{itemize}
+On the test split, RG-MFA improves unseen-corruption accuracy by 0.62 percentage points over the consistency-trained baseline and by 0.68 points over the gate without agreement. Both gains meet a rule fixed in advance, but they come from haze and reverse at one of three training seeds, which we analyze in Section~\ref{sec:results}.

@@ -1,7 +1,23 @@
 % Owner: TV1
-% - RS scene classification (RESISC45, CNN/ViT baselines).
-% - Multi-scale / dynamic fusion: FPN, SKNet, AFF, RS-specific fusion (IMFF, MDC-MobileNetV3).
-% - Corruption robustness: ImageNet-C, AugMix, BN adaptation; existing RS corruption benchmarks.
 \section{Related Work}
 \label{sec:related_work}
-TODO.
+
+\subsection{Remote Sensing Scene Classification and Corruption Robustness}
+Research in remote sensing scene classification spans large vision and
+multimodal foundation models~\cite{huang2025rsfm} as well as compact
+convolutional backbones for resource-constrained settings~\cite{liu2026mdcmobilenetv3}.
+NWPU-RESISC45 is a standard benchmark for clean scene
+classification~\cite{cheng2017resisc45,neumann2019indomain}.
+Practical deployment also requires robustness to sensor noise, blur,
+compression artifacts and atmospheric haze~\cite{hendrycks2019imagenetc}.
+
+On natural images, ImageNet-C established systematic evaluation across common corruptions~\cite{hendrycks2019imagenetc}. Training-time defenses such as AugMix~\cite{hendrycks2020augmix} combine stochastic augmentation chains with a Jensen--Shannon divergence penalty~\cite{lin1991divergence} on final logits from a single-scale classifier, whereas test-time BatchNorm adaptation~\cite{schneider2020bnadapt} updates normalization statistics across target batches during inference without modifying the network head. In remote sensing, corruption robustness has recently been benchmarked on the AID dataset: Mei et al.~\cite{mei2023robustness} introduce AID-NN with seven natural noise types across convolutional and Vision Transformer backbones, and REOBench~\cite{li2025reobench} evaluates Earth-observation foundation models across twelve corruptions including Gaussian noise, motion blur, and haze. Accordingly, we do not claim the first corruption benchmark for remote sensing classification. Instead, our protocol evaluates deterministic seen and held-out unseen corruption families on an audited NWPU-RESISC45 split while keeping unseen families strictly separated from training and checkpoint selection.
+
+\subsection{Multi-Scale Feature Fusion and Gating}
+Because the deepest feature map can discard fine spatial structure or become sensitive to specific distortions, many architectures aggregate representations across depths~\cite{he2016resnet,yu2018dla}. Feature Pyramid Networks~\cite{lin2017fpn} merge multi-depth maps through static top-down addition, Deep Layer Aggregation~\cite{yu2018dla} connects stages hierarchically across resolutions, and Deeply-Supervised Nets~\cite{lee2015dsn} attach auxiliary classifiers to intermediate layers for training regularization while maintaining single-scale inference. To make aggregation input-adaptive, Selective Kernel Networks~\cite{li2019sknet} apply softmax gating across parallel convolutional kernels within the same stage, and Attentional Feature Fusion~\cite{dai2021aff} computes local-global channel attention masks for pairwise feature combination.
+
+% TODO TV1: read the gated fusion module of meng2022mlf2net and check this sentence (docs/novelty_matrix.md).
+Recent remote sensing classifiers also adopt multi-scale and attention-based fusion. Meng et al.~\cite{meng2022mlf2net} fuse multilayer convolutional features with spatial attention and a gated mechanism, so gated fusion across depths has a precedent in this field. MDC-MobileNetV3~\cite{liu2026mdcmobilenetv3} combines four parallel receptive-field branches at the final stage using channel-wise dynamic weights, confirming that input-conditioned fusion is already established in aerial scene classification. IMFF~\cite{yuan2026imff} concatenates multi-level DenseNet-121 features with entropy-guided spatial masking and fixed edge filtering, merging three pathway classifiers through fixed dataset-level scalars rather than sample-adaptive gates. Closest in similarity formulation, CBCAM-LGM~\cite{xu2026cbcam} fuses a handcrafted Lie-group geometric branch with a dilated convolutional branch via bidirectional token-level cosine cross-attention. The last three methods are evaluated on clean benchmarks only, without synthetic corruption tests, and none of them supplies a per-image cross-depth agreement scalar to a simplex fusion gate.
+
+\subsection{Cross-Layer Agreement and Positioning}
+Evidence from multi-exit networks shows that prediction disagreement across intermediate exits increases under common corruptions~\cite{mehra2022multiexit}; prior work uses this disagreement as an early-exit criterion while relying on AugMix for robustness. Under severe corruption, static or uniform fusion can be dominated by a degraded layer, and a gate without further guidance may struggle to reweight depths on unseen distortions. Leave-one-out cosine agreement across projected depths adds a lightweight inductive bias inside a single feed-forward pass without auxiliary classifiers~\cite{lee2015dsn} or test-time BatchNorm updates~\cite{schneider2020bnadapt}. Because input-conditioned weighting is already well studied~\cite{li2019sknet,dai2021aff,liu2026mdcmobilenetv3} and an unguided gate (A2) already receives all projected features, we position this study as a controlled empirical test: isolating whether explicit cross-layer agreement in RG-MFA improves adaptive multi-scale fusion (A2 versus P) over a consistency-trained baseline (B2) under held-out remote sensing corruptions.
