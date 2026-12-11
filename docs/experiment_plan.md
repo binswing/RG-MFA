@@ -70,8 +70,8 @@ TV3 provides one directory per row of `experiments/index.csv`. Include the valid
 settings, data and evaluation settings), plus config.yaml, training log, metadata, checkpoint
 SHA-256 and hardware time. Use the committed class order. TV1's fusion model must be
 available through `rgmfa.models.build_model` for each multiscale run.
-The small files are committed. `best.pt` and `predictions_<split>.npz` go to the private Hugging Face repo
-`DL-261/rgmfa-runs` under the same run path (README, Checkpoint storage), and the repo is tagged at the design freeze.
+The small files are committed. `best.pt` and `predictions_<split>.npz` go to the Hugging Face repo
+`DL-261/rgmfa-runs` under `molab/<run>/` (README, Trained models), and the repo is tagged at the design freeze.
 Start with B0, B1, B2 and P at seed 42, then include A1 and A2 for ablation. If resources allow,
 repeat B2, A2 and P with seeds 123 and 2026. Register missing/failed runs with a reason.
 

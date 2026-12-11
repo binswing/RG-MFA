@@ -25,7 +25,7 @@
    P wins at two seeds and loses at one. When the seeds are resampled too, the interval includes zero, for P against A2 as well (+1.41, −0.13, +0.75; −0.11 to +1.40). Three seeds are too few to settle this.
 2. **The gain over B2 comes from haze alone:** +1.23 pp on haze, +0.01 pp on motion blur and −0.19 pp on the seen corruptions. Over all 15 corruptions P is 0.14 pp ahead, far from the plan's internal goal of +2 pp.
 3. **P is hardly better than B1,** which has no consistency loss and no new head: +0.24 pp on the unseen corruptions (+0.98, −1.38, +1.11 over the seeds) and −0.07 pp on haze. This comparison was not planned, so it is exploratory.
-4. **On haze, plain B0 beats every robust model.** B0 reaches 83.9 %, P 82.1 %, B1 82.1 % and B2 80.8 %. Training on noise, blur and JPEG costs accuracy on haze, and the consistency loss costs more (B2 against B1: −1.31 pp). P wins back what B2 loses; it does not make the model robust to haze.
+4. **On haze, plain B0 has the highest mean.** B0 reaches 83.9 %, P 82.1 %, B1 82.1 % and B2 80.8 %. B0 beats B1, B2, A0, A1 and A2 at every seed, but P only at seed 123 (by 6.19 pp); at seeds 42 and 2026 P is ahead by 0.01 and 0.59 pp. Training on noise, blur and JPEG costs accuracy on haze, and the consistency loss costs more (B2 against B1: −1.31 pp). P wins back what B2 loses; it does not make the model robust to haze.
 5. **The agreement threshold was lowered from 0.05 to 0.015 before the test** ([decisions.md](decisions.md)). With 0.05 the check would have failed, and H3 would count as uninformative about agreement. The change was made before any test result existed, and the paper has to mention it. The shift of 0.037 is small next to the spread between images (SD 0.13–0.18).
 
 ## All models

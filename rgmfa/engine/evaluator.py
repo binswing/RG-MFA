@@ -32,6 +32,14 @@ SPLITS_DIR = REPO / "data" / "splits"  # TV2's committed classes.txt and <split>
 FIELDS = ("image_id", "y_true", "y_pred", "condition", "level_idx")
 
 
+def loader_workers(requested, stored):
+    """An explicit count wins. The stored one belongs to the training machine (16 on molab): on Windows use 2 at most, because
+    every worker loads PyTorch and commits about 1.2 GB. 16 of them used up the memory of a 16 GB laptop. The scores do not depend on it."""
+    if requested is not None:
+        return requested
+    return min(stored, 2) if platform.system() == "Windows" else stored
+
+
 def load_suite(path):
     suite = yaml.safe_load(Path(path).read_text(encoding="utf-8-sig"))
     if not isinstance(suite, dict) or not isinstance(suite.get("families"), dict) or not suite["families"]:
@@ -387,7 +395,7 @@ def evaluate(run_dir: str, split: str = "val", suite_path: str | None = None, *,
         groups = ("seen", "unseen") if include_unseen else ("seen",)
         datasets = condition_datasets(cfg, split, suite_path, groups)
         loaders = {key: DataLoader(dataset, batch_size=batch_size or cfg.get("eval", {}).get("batch_size", 128),
-                                   num_workers=workers if workers is not None else data.get("num_workers", 0))
+                                   num_workers=loader_workers(workers, data.get("num_workers", 0)))
                    for key, dataset in datasets.items()}
         rows = evaluate_model(model, loaders, num_classes=len(class_names), device=device)
     report = evaluate_predictions(rows, suite, class_names, include_unseen=include_unseen,

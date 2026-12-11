@@ -28,11 +28,13 @@ Details and limits: [docs/tv3-phase5.md](docs/tv3-phase5.md). All outputs: [resu
 
 ## Team
 
-| Member | Git author | Main responsibility |
+Faculty of Computer Science and Engineering, Ho Chi Minh City University of Technology. The documents call the members TV1 to TV4.
+
+| Member | Name | Main responsibility |
 |---|---|---|
 | TV1 | Ho Quang Minh | Fusion heads, agreement and gate, novelty matrix, paper sections 1 to 3 |
 | TV2 | Nguyen Tran Nhat Chau | Data splits and audit, duplicate removal, corruption suite and its calibration |
-| TV3 (leader) | Nguyễn Tuấn Long| Training, losses, molab jobs, test evaluation, reviews and integration |
+| TV3 (leader) | Nguyen Tuan Long | Training, losses, molab jobs, test evaluation, reviews and integration |
 | TV4 | Tran Doan Thanh Tai | Metrics, evaluation pipeline, tables, figures and statistics, paper integration |
 
 ## Repository layout
@@ -137,41 +139,31 @@ and the `[fail]` line names the settings that differ.
 `--set data.num_workers=2` or enlarge the page file. Four workers ran out of memory there.
 Timings and VRAM are in [docs/tv3-phase2.md](docs/tv3-phase2.md).
 
-## Checkpoint storage
+## Trained models
 
-Weights and validation predictions are git-ignored; the 21 `predictions_test.npz` (13 MB) are in git. All of them are kept in the private Hugging Face repo
-[`DL-261/rgmfa-runs`](https://huggingface.co/DL-261/rgmfa-runs) (organization `DL-261`, team members only), under
-the same paths as in `runs/`. Git keeps each run's small files: config, meta, log and evaluation reports.
+Weights and validation predictions are too large for git. They are in the Hugging Face repo
+[`DL-261/rgmfa-runs`](https://huggingface.co/DL-261/rgmfa-runs):
 
-| File | Upload |
+| Folder | Content |
 | --- | --- |
-| `best.pt` | Always: the test evaluation and the efficiency benchmark load it |
-| `predictions_<split>.npz` | Always: the paired statistics and error analysis read it |
-| `last.pt` | Only to continue an unfinished run on another machine |
+| `molab/<run>/` | Every run of the paper, with `best.pt`: the 21 tested models and the λ runs |
+| `B0_seed42/`, `B1_seed42/`, `B2_seed42/`, `P_seed42/` at the top level | Earlier laptop pilots (`runs/*_laptop_seed42`), **not** the models of the paper |
 
-The member who trained a run uploads it once `run_matrix.py` has trained and evaluated it. The `hf` CLI is not a project
-dependency: `pip install -U huggingface_hub` (preinstalled on Kaggle and Colab).
+To check a model on the validation split (clean images and the nine seen conditions), with the dataset in place:
 
 ```sh
-hf auth login      # once per machine; on Kaggle/Colab store the token as the secret HF_TOKEN instead
-hf upload DL-261/rgmfa-runs runs/B1_seed42/best.pt B1_seed42/best.pt --commit-message "B1_seed42"
-hf upload DL-261/rgmfa-runs runs/B1_seed42/predictions_val.npz B1_seed42/predictions_val.npz --commit-message "B1_seed42"
+pip install -U huggingface_hub
+hf download DL-261/rgmfa-runs molab/P_seed42/best.pt molab/P_seed42/config.yaml --local-dir hf_runs
+python scripts/evaluate.py --run hf_runs/molab/P_seed42 --split val --data-root data/raw/NWPU-RESISC45 --workers 2
+python scripts/compare_evaluations.py --runs-dir hf_runs/molab --reference runs --out hf_runs/compare.csv
 ```
 
-Download into `runs/`, where the tools expect the files:
+Keep `--workers` low on a laptop: each worker commits about 1.2 GB of memory, and the stored config asks for 16, the
+setting of the training server. The last command compares the new scores with the committed ones. The SHA256 of `best.pt` must equal `checkpoint_sha256` in the
+run's `eval_test.json`; the report tools check each `.npz` against its report in the same way. The Hugging Face repo is tagged
+`design-freeze`: the test evaluation used exactly those weights. `last.pt` is only kept on the training machine, to resume a run.
 
-```sh
-hf download DL-261/rgmfa-runs --include "B1_seed42/*" --local-dir runs
-```
-
-Check a downloaded `best.pt` against the committed record. `sha256sum runs/<id>/best.pt` (PowerShell:
-`Get-FileHash runs/<id>/best.pt`) must equal `metadata.checkpoint_sha256` in the run's `eval_val.json`, which is
-also in `experiments/index.csv`. The report tools compare each `.npz` with `paired_predictions_sha256` themselves.
-The repo is tagged `design-freeze`; the test evaluation used exactly those weights. The Hub's commit history keeps anything
-that is later overwritten.
-
-One-time setup by an organization admin: `hf repos create DL-261/rgmfa-runs --type model --private`. Give members
-who train write access and the others read access. Never put a token in a notebook, a config or git.
+Never put a token in a notebook, a config or git.
 
 ## Train on molab
 
@@ -258,8 +250,7 @@ The generated bundle contains CSV tables and a standalone paper source tree.
 Compile `results/report_test/paper/main.tex` following the [LNCS instructions](paper/README.md).
 `--output-root` (tables), `--out` (figures/statistics/timing) and `--runs-dir`
 allow separate report versions. Choose fresh output paths when adding runs
-to a comparison. Trained checkpoints are not distributed publicly; team members fetch them from the private
-repo described under [Checkpoint storage](#checkpoint-storage).
+to a comparison. The weights are described under [Trained models](#trained-models).
 
 ## Ground rules
 

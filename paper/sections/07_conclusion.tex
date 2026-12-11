@@ -8,7 +8,8 @@ By our rule this supports the hypothesis. The evidence is limited: the gain come
 reverses at one of three seeds, and does not survive resampling of the seeds.
 
 Two findings are clearer. Corruption augmentation provides almost all of the robustness,
-and neither multi-scale fusion nor a learned gate adds to it without agreement. And robust
-training on noise, blur and compression makes the network worse under haze than clean
-training does. More seeds, real haze and training corruptions that change contrast are the
+and neither multi-scale fusion nor a learned gate adds to it without agreement. And
+training on noise, blur and compression costs accuracy under haze: every robust model
+without agreement falls behind the clean-trained network at all three seeds, and RG-MFA
+falls behind on average, because of one seed. More seeds, real haze and training corruptions that change contrast are the
 natural next steps.

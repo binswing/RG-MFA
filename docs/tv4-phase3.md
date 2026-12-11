@@ -98,7 +98,7 @@ check them and do not replace them.
 ## Rebuild
 
 From the repository root, with each run's `predictions_val.npz` in `runs/<run>/` (download them from
-`DL-261/rgmfa-runs` as in the README, "Checkpoint storage"), and with the images in `data/raw/NWPU-RESISC45` for
+`DL-261/rgmfa-runs` as in the README, "Trained models"), and with the images in `data/raw/NWPU-RESISC45` for
 `errors.pdf`. Each output folder must not exist yet. The validation runs were evaluated before the suite file's
 fingerprint was filled in (commit `879eea4`), which changed the file's hash but none of its corruption levels, so
 `errors.pdf` needs the earlier file (first line below; run it in Git Bash, because PowerShell's `>` re-encodes it).

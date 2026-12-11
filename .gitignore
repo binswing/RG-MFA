@@ -45,3 +45,5 @@ CLAUDE.md
 results/report_*/
 # PDFs of cited papers for reading; copyrighted, never commit
 /ref/
+# models downloaded from DL-261/rgmfa-runs (README, Trained models)
+/hf_runs/

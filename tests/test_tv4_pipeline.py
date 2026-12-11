@@ -168,6 +168,13 @@ def test_variant_scored_under_another_suite_is_refused(tmp_path):
     assert stats.compare(tmp_path, "val", "P", "B2", 201, 12)["seeds"] == [42, 123]
 
 
+def test_a_laptop_does_not_start_the_training_servers_workers(monkeypatch):
+    monkeypatch.setattr(E.platform, "system", lambda: "Windows")
+    assert [E.loader_workers(None, 16), E.loader_workers(None, 0), E.loader_workers(6, 16)] == [2, 0, 6]
+    monkeypatch.setattr(E.platform, "system", lambda: "Linux")
+    assert E.loader_workers(None, 16) == 16
+
+
 def test_experiment_index_matches_config_names():
     """Run IDs, model IDs and config names agree, so every planned run is accepted by the report."""
     import yaml

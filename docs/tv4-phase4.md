@@ -47,7 +47,7 @@ TV4 proposed B2 as the validation choice on 4 December, with P kept as the resea
 
 ## Reproduce the measurements
 
-Download the seed-42 `best.pt` files from `molab/` in `DL-261/rgmfa-runs` (README, "Checkpoint storage") into `runs/<run>/`. Close other programs first, and use one machine for all models.
+Download the seed-42 `best.pt` files from `molab/` in `DL-261/rgmfa-runs` (README, "Trained models") into `runs/<run>/`. Close other programs first, and use one machine for all models.
 
 ```sh
 python scripts/benchmark_efficiency.py --runs runs/B0_seed42 runs/B1_seed42 runs/B2_seed42 runs/A0_seed42 runs/A1_seed42 runs/A2_seed42 runs/P_seed42 --device cuda --batch-sizes 1 64 --out <new file>.csv

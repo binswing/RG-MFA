@@ -11,7 +11,7 @@ from rgmfa.engine.evaluator import REPO
 from rgmfa.engine.reports import MODELS, PAIRS, common_seeds, read_runs, write_csv
 
 METRICS = ("clean_accuracy", "seen_accuracy", "unseen_accuracy", "mean_corrupted_accuracy",
-           "clean_macro_f1", "seen_macro_f1", "mean_corrupted_macro_f1", "worst_condition_accuracy",
+           "clean_macro_f1", "seen_macro_f1", "unseen_macro_f1", "mean_corrupted_macro_f1", "worst_condition_accuracy",
            "accuracy_drop_pp", "selection_score")
 
 
@@ -21,6 +21,7 @@ SPLIT_NAME = {"val": "validation", "test": "test"}
 def measured_table(path, caption, headers, rows):
     """An LNCS table with the label tab:<file name>."""
     lines = [r"\begin{table}[tb]", r"\caption{" + caption + "}", r"\label{tab:" + path.stem + "}", r"\centering",
+             r"\setlength{\tabcolsep}{5pt}",               # llncs sets 1.4pt, too tight for columns of numbers
              r"\begin{tabular}{l" + "r" * (len(headers) - 1) + "}", r"\toprule",
              " & ".join(headers) + r"\\", r"\midrule"]
     lines.extend(" & ".join(row) + r"\\" for row in rows)
@@ -57,8 +58,8 @@ def summaries(runs, split, tables, tex):
         for seed in seeds:
             report = runs[model, seed]
             cells = report["conditions"]
-            seen_f1 = np.mean([c["macro_f1"] for c in cells if c["group"] == "seen"])
-            seed_scores.append({**report["summary"], "seen_macro_f1": seen_f1})
+            f1 = {g: [c["macro_f1"] for c in cells if c["group"] == g] for g in ("seen", "unseen")}
+            seed_scores.append({**report["summary"], **{f"{g}_macro_f1": np.mean(v) if v else None for g, v in f1.items()}})
             meta = report["metadata"]
             identity = dict(model_id=model, seed=seed, split=split)
             provenance.append(dict(**identity, run_id=meta["run_id"], code_commit=meta.get("code_commit"),
@@ -92,7 +93,7 @@ def summaries(runs, split, tables, tex):
         write_csv(tables / f"{name}.csv", rows)
     for filename, score, metrics, headers in [
         ("main", "Accuracy", METRICS[:4], ["Clean", "Seen", "Unseen", "Overall"]),
-        ("supporting", "Macro-F1", METRICS[4:7], ["Clean", "Seen", "Overall"])]:
+        ("supporting", "Macro-F1", METRICS[4:8], ["Clean", "Seen", "Unseen", "Overall"])]:
         measured_table(tex / f"{filename}.tex", f"{score} on the {SPLIT_NAME[split]} split in percent: "
                        r"mean $\pm$ sample SD over $R$ training seeds. Overall averages all corrupted conditions.",
                        ["Model", "$R$"] + headers,
@@ -142,7 +143,7 @@ def aggregate(root, split, out, efficiency=None):
             ablation.append(row)
             if shared:
                 ablation_tex.append([a, b, str(len(shared))] + [
-                    r"\NA" if row[m+"_delta_pp"] is None else f"{row[m+'_delta_pp']:+.2f}" for m in metrics[:3]])
+                    r"\NA" if row[m+"_delta_pp"] is None else f"${row[m+'_delta_pp']:+.2f}$" for m in metrics[:3]])
                 if split == "val" and b == "P" and a in ("B2", "A2"):
                     analysis.append(f"Against {a}, P changed the validation selection score by {row['selection_score_delta_pp']:+.2f} "
                                     f"percentage points across {len(shared)} paired training seeds.")
@@ -154,14 +155,17 @@ def aggregate(root, split, out, efficiency=None):
         if efficiency:
             timing = read_timing(efficiency, runs)
             write_csv(tables / "efficiency.csv", timing)
-            for r in timing:
-                peak = r["peak_allocated_gib"]
-                timing_tex.append([r["model_id"], r["batch_size"], f"{int(r['total_params'])/1e6:.2f}",
-                                   f"{float(r['latency_ms_per_image']):.2f}", f"{float(peak):.2f}" if peak else r"\NA"])
+            batches = sorted({int(r["batch_size"]) for r in timing})
+            cells = {(r["model_id"], int(r["batch_size"])): r for r in timing}
+            for model in dict.fromkeys(r["model_id"] for r in timing):           # one row per model
+                kept = [cells.get((model, b)) for b in batches]
+                timing_tex.append([model, f"{int(next(r for r in kept if r)['total_params'])/1e6:.2f}"]
+                                  + [f"{float(r['latency_ms_per_image']):.2f}" if r else r"\NA" for r in kept]
+                                  + [f"{float(r['peak_allocated_gib']):.2f}" if r and r["peak_allocated_gib"] else r"\NA" for r in kept])
         if timing_tex:
             measured_table(tex / "efficiency.tex", "Cost of a forward pass on one " + str(timing[0]["device"]).replace("_", " ") + " at "
-                           + str(timing[0]["dtype"]).upper() + ": time per image and peak allocated GPU memory.",
-                           ["Model", "Batch", "Params (M)", "ms/image", "GiB"], timing_tex)
+                           + str(timing[0]["dtype"]).upper() + ": time per image in ms and peak allocated GPU memory in GiB, with the batch size in brackets.",
+                           ["Model", "Params (M)"] + [f"ms ({b})" for b in batches] + [f"GiB ({b})" for b in batches], timing_tex)
         else:
             (tex / "efficiency.tex").write_text("Hardware timing was unavailable for this comparison.\n", encoding="utf-8")
         selected = next(m for m in ("P", "B2", *MODELS) if any(model == m for model, _ in runs))
