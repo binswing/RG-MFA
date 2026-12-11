@@ -33,7 +33,7 @@ RG-MFA/
 ├── scripts/                       thin CLIs (one job each, Windows-safe __main__ guard)
 │   download_data  verify_data  prepare_splits  audit_dataset  preview_corruptions  calibrate_severity
 │   calibrate_unseen  corruption_table  check_pipeline  check_test_suite  train  evaluate  run_matrix
-│   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs  run_test
+│   benchmark_efficiency  aggregate_results  stats  make_figures  plots  compare_evaluations  gate_health  hf_runs  run_test  seed_sensitivity
 │   molab/         notebook cells, install, environment check and background jobs for molab
 ├── tests/                         plan checklist §13.1 as pytest (CPU only, no data needed)
 ├── notebooks/                     EDA / scratch only; nothing the paper depends on
@@ -205,7 +205,9 @@ python scripts/evaluate.py --run runs/TV4_smoke --predictions examples/tv4/predi
 The design is frozen since 2026-12-11 (`docs/decisions.md`): P is the proposed method, and the 21 runs of the main matrix
 are scored once each on the test split. `scripts/run_test.py` does this on molab ([cell 5](scripts/molab/README.md)): it
 checks every checkpoint against the freeze, rehearses on validation, scores each run once and stores the result next to the
-run in `DL-261/rgmfa-runs`. Record the access in `docs/protocol.md` §6. With the 21 results in `runs/<run>/`:
+run in `DL-261/rgmfa-runs`. This was done on 2026-12-11: the results and their limits are in
+[docs/tv3-phase5.md](docs/tv3-phase5.md), the outputs in `results/test/`. To rebuild them, with each run's
+`predictions_test.npz` in `runs/<run>/`:
 
 ```sh
 python scripts/benchmark_efficiency.py --runs runs/B2_seed42 runs/A2_seed42 runs/P_seed42 --device cuda
