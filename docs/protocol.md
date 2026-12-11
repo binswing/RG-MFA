@@ -108,3 +108,4 @@ Noise floor: one accuracy on the 6,298 test images at about 90% has a standard e
 | Date | Who | Command | Reason |
 |---|---|---|---|
 | 2026-12-11 | TV3, for TV2 | `python scripts/check_test_suite.py` | Check of the test files and their corruptions before the test evaluation (`docs/tv2-phase4.md`). No model was loaded and no accuracy computed |
+| 2026-12-11 | TV3 | `python scripts/run_test.py --runs-dir /tmp/rgmfa-test --data-root /tmp/rgmfa-data/NWPU-RESISC45 --workers 16 --hf-repo DL-261/rgmfa-runs --hf-prefix molab/` (molab job 05, commit `10210b2`, 00:24–00:50 UTC) | The final evaluation: the 21 frozen runs, each scored once. Results in `docs/tv3-phase5.md` |
