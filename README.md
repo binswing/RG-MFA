@@ -13,7 +13,7 @@ families used in training (noise, blur, JPEG); *unseen* are motion blur and haze
 |---|---|---|---|---|
 | B0 | ResNet-18, clean training | 95.33 ± 0.28 | 74.90 ± 0.84 | 78.90 ± 1.80 |
 | B1 | B0 + seen corruptions in training | 95.51 ± 0.06 | 94.03 ± 0.08 | 84.80 ± 0.78 |
-| B2 | B1 + consistency loss (baseline) | 95.56 ± 0.19 | 94.19 ± 0.10 | 84.41 ± 0.90 |
+| B2 | B1 + consistency loss (baseline: same training as P) | 95.56 ± 0.19 | 94.19 ± 0.10 | 84.41 ± 0.90 |
 | A0 | B2 + projection head on `layer4` | 95.48 ± 0.33 | 94.17 ± 0.15 | 84.53 ± 0.43 |
 | A1 | B2 + uniform fusion of three layers | 95.57 ± 0.14 | 94.16 ± 0.06 | 84.57 ± 0.49 |
 | A2 | B2 + learned gate | 95.48 ± 0.17 | 94.02 ± 0.17 | 84.36 ± 0.35 |
