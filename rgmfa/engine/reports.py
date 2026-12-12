@@ -13,9 +13,22 @@ PAIRS = (("B0", "B1", "augmentation"), ("B1", "B2", "consistency"),
          ("B2", "A0", "matched_projection"), ("A0", "A1", "multi_scale"),
          ("B2", "A1", "multi_scale_with_projection"), ("A1", "A1c", "concat_control"),
          ("A1", "A2", "learned_gate"), ("A2", "P", "agreement"), ("B2", "P", "full_method"))
+# What each comparison tests, with the research question or hypothesis of the paper it answers.
+QUESTIONS = {"augmentation": "Augmentation", "consistency": "Consistency loss (RQ4)", "matched_projection": "Projection head (RQ2)",
+             "multi_scale": "Multi-scale fusion (RQ2)", "multi_scale_with_projection": "Head and fusion (RQ2)",
+             "concat_control": "Concatenation", "learned_gate": "Learned gate (RQ3)", "agreement": "Agreement (RQ3, H3)",
+             "full_method": "Full method (RQ5, H1)"}
+# Corruption families as the paper writes them.
+FAMILY_NAMES = {"gaussian_noise": "Gaussian noise", "gaussian_blur": "Gaussian blur", "jpeg": "JPEG",
+                "motion_blur": "motion blur", "haze": "haze"}
 # Main-matrix runs: <Model>_seed<N>. Variants of a model (lambda grid, data fraction, ...): <Model>_<variant>_seed<N>,
 # e.g. B2_lam12_seed42 or P_frac25_seed42. Variants never enter the main tables, statistics or figures.
 RUN_NAME = re.compile(r"(?P<model>[A-Z][0-9a-z]*)(?:_(?P<variant>[a-z][a-z0-9.]*))?_seed(?P<seed>\d+)")
+
+
+def family_name(family: str, sep: str = " ") -> str:
+    """Display name of a corruption family (or 'clean'); sep joins its words, e.g. a newline for tick labels."""
+    return FAMILY_NAMES.get(family, family.replace("_", " ")).replace(" ", sep)
 
 
 def _protocol(report):

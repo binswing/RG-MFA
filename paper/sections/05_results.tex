@@ -74,7 +74,7 @@ the training seeds. Vertical lines: range over the seeds.}
 \end{figure}
 
 \subsection{Ablation}
-Table~\ref{tab:ablation} changes one component at a time. Corruption augmentation
+Table~\ref{tab:ablation} links each comparison after the first to the question it answers. Corruption augmentation
 (B0 to B1) adds 19.13 pp on the seen and 5.90 pp on the unseen families, far more than
 any other step. The consistency term adds 0.16 pp on the seen families and costs 0.38 pp
 on the unseen ones. The projection head (A0) and uniform fusion of three scales (A1)
@@ -129,6 +129,9 @@ P has 1.33\% more parameters than B2. On one laptop GPU a forward pass takes 0.6
 at batch size 64 and 5 to 7\% longer at batch size 1, with the same peak memory
 (Table~\ref{tab:efficiency}). We consider this acceptable (H5): both effects are small next
 to the cost of two-view training, which every model from B1 on shares.
+Each time is the median of 21 repeats of 50 forward passes, after 50 warm-up passes, on
+$224\times224$ inputs. The models take turns within every repeat, so a change in the speed of
+the GPU affects all of them.
 
 \input{tables/efficiency}
 

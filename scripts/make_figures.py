@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rgmfa.engine.evaluator import REPO, text_sha256
-from rgmfa.engine.reports import MODELS, aligned, common_seeds, predictions, read_runs, write_csv
+from rgmfa.engine.reports import MODELS, aligned, common_seeds, family_name, predictions, read_runs, write_csv
 from rgmfa.engine.tables import read_timing
 
 
@@ -30,7 +30,7 @@ def calibration_figure(path):
         levels = sorted((r for r in rows if r["family"] == family), key=lambda r: int(r["level_idx"]))
         ax.plot([int(r["level_idx"])+1 for r in levels], [float(r["ssim_mean"]) for r in levels],
                 marker="o", linestyle="--" if levels[0]["group"] == "unseen" else "-",
-                label=family.replace("_", " ").capitalize())
+                label=family_name(family))
     ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean SSIM", ylim=(0, 1.04))
     ax.legend(loc="center left", bbox_to_anchor=(1, .5), frameon=False, fontsize=9)
     fig.tight_layout()
@@ -71,7 +71,7 @@ def accuracy_figures(runs, out):
                     yerr=[values - by_seed.min(axis=0), by_seed.max(axis=0) - values], fmt="o", markersize=4, color=color,
                     elinewidth=1, label=model)                  # points, so the axis need not start at zero
     ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean accuracy over families (%)")
-    bx.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families], ylabel="Accuracy (%)")
+    bx.set(xticks=range(len(families)), xticklabels=[family_name(f, "\n") for f in families], ylabel="Accuracy (%)")
     handles, _ = ax.get_legend_handles_labels()
     if len(plotted) > 1:
         handles += [Line2D([], [], color="black", linestyle=GROUP_STYLE[g], label=f"{g} families") for g in GROUP_STYLE]
@@ -131,7 +131,7 @@ def diagnostic_figures(runs, root, split, model, out):
         average = np.mean(weights, axis=0)
         for i in range(3):
             ax.bar(np.arange(len(families))+.24*(i-1), average[:,i], .24, label=f"Layer {i+2}")
-        ax.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families],
+        ax.set(xticks=range(len(families)), xticklabels=[family_name(f, "\n") for f in families],
                ylim=(0,1), ylabel="Mean gate weight", title=model)
         ax.legend()
         save(fig, out, "gates")

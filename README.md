@@ -260,6 +260,24 @@ to a comparison. The weights are described under [Trained models](#trained-model
 - One feature branch per task; any PR touching `rgmfa/data`, `rgmfa/models` or `rgmfa/engine` gets a review from another member.
 - Windows: DataLoader workers use spawn, so keep transforms picklable (no lambdas) and keep entry points under `if __name__ == "__main__":`.
 
+## What is ours and what is reused
+
+Our own implementation: the fusion heads, the agreement scores and the gate (`rgmfa/models/fusion.py`, `multiscale.py`), the
+losses (`rgmfa/losses.py`), the corruption suite and its calibration (`rgmfa/data/corruptions.py`), the duplicate audit, and the
+training, evaluation and statistics code.
+
+| Reused | Source and license | What we changed |
+|---|---|---|
+| ResNet-18 and its ImageNet weights | torchvision, BSD-3-Clause | Only the last layer is replaced; three stages are read out |
+| NWPU-RESISC45 images | Cheng et al., 2017, CC BY-NC 4.0, from the TorchGeo mirror | Nothing; not redistributed |
+| Train, validation and test lists | Neumann et al., 2019, through TorchGeo | Six cross-split duplicates removed |
+| Idea of a Jensen-Shannon consistency loss | AugMix, Hendrycks et al., 2020 | Own code; one corrupted view, no augmentation chains |
+| Idea of corruption families with severity levels | ImageNet-C, Hendrycks and Dietterich, 2019 | Own code, parameters and levels |
+| `paper/llncs.cls`, `splncs04.bst` | Springer ([THIRD_PARTY.md](paper/THIRD_PARTY.md)) | Nothing |
+
+Libraries: PyTorch, NumPy, pandas, scikit-learn, scikit-image, Pillow, OpenCV, ImageHash, Matplotlib, PyYAML and tqdm, with versions
+in `requirements-lock.txt`.
+
 ## License
 
 Code: [MIT](LICENSE). It does not cover the Springer files in `paper/` ([THIRD_PARTY.md](paper/THIRD_PARTY.md)) or the images:

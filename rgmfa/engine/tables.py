@@ -8,7 +8,7 @@ import tempfile
 import numpy as np
 
 from rgmfa.engine.evaluator import REPO
-from rgmfa.engine.reports import MODELS, PAIRS, common_seeds, read_runs, write_csv
+from rgmfa.engine.reports import MODELS, PAIRS, QUESTIONS, common_seeds, read_runs, write_csv
 
 METRICS = ("clean_accuracy", "seen_accuracy", "unseen_accuracy", "mean_corrupted_accuracy",
            "clean_macro_f1", "seen_macro_f1", "unseen_macro_f1", "mean_corrupted_macro_f1", "worst_condition_accuracy",
@@ -18,11 +18,11 @@ METRICS = ("clean_accuracy", "seen_accuracy", "unseen_accuracy", "mean_corrupted
 SPLIT_NAME = {"val": "validation", "test": "test"}
 
 
-def measured_table(path, caption, headers, rows):
-    """An LNCS table with the label tab:<file name>."""
+def measured_table(path, caption, headers, rows, columns=None):
+    """An LNCS table with the label tab:<file name>. `columns`: LaTeX alignment, by default one left column and numbers."""
     lines = [r"\begin{table}[tb]", r"\caption{" + caption + "}", r"\label{tab:" + path.stem + "}", r"\centering",
              r"\setlength{\tabcolsep}{5pt}",               # llncs sets 1.4pt, too tight for columns of numbers
-             r"\begin{tabular}{l" + "r" * (len(headers) - 1) + "}", r"\toprule",
+             r"\begin{tabular}{" + (columns or "l" + "r" * (len(headers) - 1)) + "}", r"\toprule",
              " & ".join(headers) + r"\\", r"\midrule"]
     lines.extend(" & ".join(row) + r"\\" for row in rows)
     path.write_text("\n".join(lines + [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]), encoding="utf-8")
@@ -142,15 +142,15 @@ def aggregate(root, split, out, efficiency=None):
                 row[m + "_delta_pp"] = 100 * np.mean(delta) if delta else None
             ablation.append(row)
             if shared:
-                ablation_tex.append([a, b, str(len(shared))] + [
+                ablation_tex.append([a, b, QUESTIONS[component]] + [
                     r"\NA" if row[m+"_delta_pp"] is None else f"${row[m+'_delta_pp']:+.2f}$" for m in metrics[:3]])
                 if split == "val" and b == "P" and a in ("B2", "A2"):
                     analysis.append(f"Against {a}, P changed the validation selection score by {row['selection_score_delta_pp']:+.2f} "
                                     f"percentage points across {len(shared)} paired training seeds.")
         write_csv(tables / "ablation.csv", ablation)
         measured_table(tex / "ablation.tex", f"Ablation on the {SPLIT_NAME[split]} split: accuracy of the later model minus the earlier one in "
-                       "percentage points, over $R$ matched seeds.",
-                       ["Earlier", "Later", "$R$", "Clean", "Seen", "Unseen"], ablation_tex)
+                       "percentage points, over the matched seeds. Tests: the part that changes, and the research question or hypothesis it answers.",
+                       ["Earlier", "Later", "Tests", "Clean", "Seen", "Unseen"], ablation_tex, "lllrrr")
         timing_tex = []
         if efficiency:
             timing = read_timing(efficiency, runs)

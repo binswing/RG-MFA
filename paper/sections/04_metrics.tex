@@ -11,7 +11,12 @@ families $\mathcal C$ with three levels each, conditions are weighted equally:
 The \emph{primary endpoint} is $A_{\mathcal C}$ on the two unseen families, because the
 seen families belong to the training distribution of every model from B1 to P. Seen
 accuracy, the mean over all 15 corrupted conditions, clean accuracy and Macro-F1 are
-secondary.
+secondary. Higher is better for all of them.
+
+Each metric has a blind spot. Accuracy can hide a weak class, while Macro-F1 gives the 45
+classes equal weight. Both hide which classes are confused, so we also analyze the errors. A
+mean over conditions can hide one bad condition, so we also report families and levels. None
+of them shows whether the model is confident when it is wrong.
 
 The rules were fixed after the validation experiments and before any test image or
 unseen family was scored:
