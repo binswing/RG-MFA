@@ -13,7 +13,9 @@ their targets within 3.4 pp.
 
 \textbf{Data and model.} We use one dataset, one backbone and $224\times224$ inputs. The
 published split lists do not group images by location, and duplicate screening can miss
-different views of one site. The weight $\lambda$ was tuned on B2 and reused for the other
+different views of one site. We compare controlled variants of one network. Full AugMix and
+published fusion networks such as MLF2Net\_SAGM were not trained under our protocol, so we do
+not claim to outperform them. The weight $\lambda$ was tuned on B2 and reused for the other
 models, which can favor the baseline.
 
 \textbf{Agreement.} Cross-layer agreement is not a calibrated measure of reliability, and

@@ -61,6 +61,26 @@ def test_the_numbers_in_the_text_are_the_test_results():
         assert seen is None or (f"{abs(float(steps[step]['seen_accuracy_delta_pp'])):.2f}" == seen and f"{seen} pp" in text)
     haze = {m: [float(r["accuracy_pct"]) for r in rows("tables/conditions.csv") if r["condition"] == "haze" and r["model_id"] == m] for m in ("B0", "B1", "B2", "P")}
     assert all(f"{sum(v) / len(v):.2f}\\%" in text for v in haze.values())
+    cells = rows("tables/conditions.csv")
+
+    def mean(model, score="accuracy_pct", **where):
+        kept = [float(r[score]) for r in cells if r["model_id"] == model and all(r[k] == str(v) for k, v in where.items())]
+        return sum(kept) / len(kept)
+
+    for model in ("P", "B2"):
+        assert f"{mean(model, 'macro_f1_pct', group='unseen'):.2f}\\%" in text
+        assert float(main[model]["unseen_macro_f1_mean_pct"]) == pytest.approx(mean(model, "macro_f1_pct", group="unseen"))
+    gains = [mean("P", group="unseen", level_idx=i) - mean("B2", group="unseen", level_idx=i) for i in range(3)]
+    assert "from {:.2f} pp at the first level to {:.2f} and {:.2f} pp at the next two".format(*gains) in text
+    worst = {f: (mean("B0", condition=f, level_idx=2), mean("B0", "macro_f1_pct", condition=f, level_idx=2))
+             for f in ("gaussian_noise", "gaussian_blur", "jpeg", "motion_blur", "haze")}
+    assert min(worst.values()) == worst["jpeg"] and max(worst.values()) == worst["haze"]       # RQ1 names both
+    assert all(f"{v:.2f}\\%" in text for f in ("jpeg", "haze") for v in worst[f])
+    lead = {m: [mean("B0", condition="haze", seed=s) - mean(m, condition="haze", seed=s) for s in (42, 123, 2026)]
+            for m in ("B1", "B2", "A0", "A1", "A2", "P")}                                    # B0 under haze, per seed
+    assert all(min(v) > 0 for m, v in lead.items() if m != "P")
+    assert "at seed 123, by {1:.2f} pp; at seeds 42 and 2026, P is ahead by {0:.2f} and {2:.2f} pp".format(*map(abs, lead["P"])) in text
+    assert lead["P"][0] < 0 < lead["P"][1] and lead["P"][2] < 0
     check = {(r["family"], r["layer"]): float(r["change"]) for r in rows("agreement_check.csv")}
     assert f"${check['haze', '2']:.3f}$" in text and f"${check['motion_blur', '2']:.3f}$" in text
     errors = [r for r in rows("analysis/error_counts.csv") if r["condition"] in ("motion_blur", "haze")]

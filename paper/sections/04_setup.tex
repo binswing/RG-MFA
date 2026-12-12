@@ -3,19 +3,33 @@
 \label{sec:setup}
 \paragraph{Dataset and preprocessing.}
 NWPU-RESISC45 contains 31,500 RGB images of $256\times256$ pixels in 45 scene
-classes~\cite{cheng2017resisc45}. We use published 60/20/20 split
-lists~\cite{neumann2019indomain} and remove six images whose copy lies in another
-split, two of them rotated copies. Candidates came from exact hashes and from
-perceptual hashes over flips and rotations, and were confirmed visually. The
-image in the later split is removed, so the training set is unchanged
-(Table~\ref{tab:data}). Images are resized to $224\times224$ without cropping and
-normalized with the ImageNet mean and standard deviation. Random flips and
-right-angle rotations are used in training only.
+classes, 700 per class~\cite{cheng2017resisc45}. Experts extracted them from Google
+Earth images of more than 100 countries and regions, mostly at 0.2 to 30 m per pixel.
+The authors release the dataset under the CC BY-NC 4.0 license. It suits our question
+for two reasons. A ResNet-18 is accurate on its clean images, so a loss under corruption is
+easy to see. And many classes resemble each other, such as dense, medium and sparse
+residential, so both fine texture and layout matter.
+
+We use published 60/20/20 split lists~\cite{neumann2019indomain}. To prevent leakage, all
+versions of an image must lie in one split. We therefore remove six images whose copy
+lies in another split, two of them rotated copies. Candidates came from exact hashes and
+from perceptual hashes over flips and rotations, and were confirmed visually. The image
+in the later split is removed, so the training set is unchanged (Table~\ref{tab:data}).
+The classes stay nearly balanced, and we use no class weights. Every file can be read; we
+did not check the labels for errors.
+
+Images are resized to $224\times224$, the input size of the pretrained network. We do not
+crop, because the class can depend on the whole scene. Normalization uses the ImageNet mean
+and standard deviation, which the pretrained weights expect, so nothing is fitted to our
+data. Random flips and right-angle rotations are used in training only. They keep the label,
+because an aerial image has no upright orientation, and they need no interpolation, which
+would blur the image.
 
 \begin{table}[tb]
 \caption{Data after duplicate removal. The split lists are not stratified by class.}
 \label{tab:data}
 \centering
+\setlength{\tabcolsep}{6pt}
 \begin{tabular}{lrrr}
 \toprule
 Split & Images & Images per class & Removed\\
@@ -31,7 +45,7 @@ Test & 6,298 & 115--169 & 2\\
 Gaussian noise, Gaussian blur and JPEG compression are \emph{seen} families: they
 are used in training and in model selection. Motion blur and a uniform haze veil
 are \emph{unseen}: no model was trained, tuned or selected on them. Each family has
-three levels (Table~\ref{tab:suite}). The seen levels were set so that B0 loses
+three levels (Table~\ref{tab:suite}, Fig.~\ref{fig:corruptions}). The seen levels were set so that B0 loses
 about 5, 20 and 40 percentage points (pp) of validation accuracy. The unseen levels
 were set without any model, by matching their mean structural similarity (SSIM) to
 that of the seen families at the same level. Corruptions act on the resized 8-bit
@@ -58,15 +72,29 @@ Haze$^{*}$ & opacity & 0.26/0.41/0.55 & \NA & 0.90/0.80/0.69\\
 \end{tabular}
 \end{table}
 
+\begin{figure}[tb]
+\centering
+\includegraphics[width=\textwidth]{corruption_examples.pdf}
+\caption{Two validation images, clean and under each corruption family at its strongest
+level. Motion blur and haze are the unseen families.}
+\label{fig:corruptions}
+\end{figure}
+
 \paragraph{Models and training.}
 B0 is trained on clean images. B1 adds a second, corrupted view of every image,
 with the family drawn uniformly and the severity drawn from a continuous range:
 noise 0.015--0.05, blur 0.6--2.3 pixels, JPEG quality 9--30. B2 adds the
 consistency term with $\lambda=1$, chosen from $\{1,4,12\}$ on B2 by validation
-accuracy and reused for A0, A1, A2 and P. All models start from ImageNet weights
-and train for 25 epochs with AdamW, batch size 32, weight decay $10^{-4}$, learning
-rates of $10^{-4}$ for the backbone and $5\times10^{-4}$ for the head, one warm-up
-epoch and cosine decay, in mixed precision. Each variant is trained with seeds 42,
-123 and 2026 on one GPU type (NVIDIA RTX PRO 6000 Blackwell, PyTorch 2.11), which
-takes about 0.47 GPU-hours per run and 0.31 for B0. The kept checkpoint maximizes
-the mean of clean and seen-corruption validation accuracy.
+accuracy and reused for A0, A1, A2 and P. This loss follows
+AugMix~\cite{hendrycks2020augmix}, but with one corrupted view instead of its mixed
+augmentation chains.
+
+All models start from ImageNet weights, and all layers are trained. We use AdamW with
+batch size 32 and weight decay $10^{-4}$. The backbone gets a learning rate of $10^{-4}$ and
+the new head $5\times10^{-4}$, so that the pretrained features are adapted and not
+overwritten. Training takes 25 epochs in mixed precision, with one warm-up epoch and cosine
+decay. There is no early stopping, so every variant has the same number of epochs. The kept
+checkpoint maximizes the mean of clean and seen-corruption validation accuracy, because a
+useful model needs both. Each variant is trained with seeds 42, 123 and 2026 on one GPU type
+(NVIDIA RTX PRO 6000 Blackwell, PyTorch 2.11). A run takes about 0.47 GPU-hours, and 0.31
+for B0, which sees one view of each image instead of two.

@@ -11,7 +11,12 @@ families $\mathcal C$ with three levels each, conditions are weighted equally:
 The \emph{primary endpoint} is $A_{\mathcal C}$ on the two unseen families, because the
 seen families belong to the training distribution of every model from B1 to P. Seen
 accuracy, the mean over all 15 corrupted conditions, clean accuracy and Macro-F1 are
-secondary.
+secondary. Higher is better for all of them.
+
+Each metric has a blind spot. Accuracy can hide a weak class, while Macro-F1 gives the 45
+classes equal weight. Both hide which classes are confused, so we also analyze the errors. A
+mean over conditions can hide one bad condition, so we also report families and levels. None
+of them shows whether the model is confident when it is wrong.
 
 The rules were fixed after the validation experiments and before any test image or
 unseen family was scored:
@@ -22,6 +27,8 @@ unseen family was scored:
   the correctness differences averaged over conditions and seeds. It therefore
   describes the uncertainty over images \emph{for the three trained seeds}.
   \item H4 holds if P loses at most 1 pp of clean accuracy against B2.
+  \item H2 (P gains on strong and on unseen corruptions) and H5 (the extra cost is
+  acceptable) have no threshold. We only describe them.
   \item A2 against P says something about agreement only if P's mean agreement
   changes by at least 0.015 in some layer under motion blur or haze. This threshold
   was first set to 0.05 and lowered to 0.015 before the test, because the largest

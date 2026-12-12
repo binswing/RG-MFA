@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rgmfa.engine.evaluator import REPO, text_sha256
-from rgmfa.engine.reports import MODELS, aligned, common_seeds, predictions, read_runs, write_csv
+from rgmfa.engine.reports import MODELS, aligned, common_seeds, family_name, predictions, read_runs, write_csv
 from rgmfa.engine.tables import read_timing
 
 
@@ -30,7 +30,7 @@ def calibration_figure(path):
         levels = sorted((r for r in rows if r["family"] == family), key=lambda r: int(r["level_idx"]))
         ax.plot([int(r["level_idx"])+1 for r in levels], [float(r["ssim_mean"]) for r in levels],
                 marker="o", linestyle="--" if levels[0]["group"] == "unseen" else "-",
-                label=family.replace("_", " ").capitalize())
+                label=family_name(family))
     ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean SSIM", ylim=(0, 1.04))
     ax.legend(loc="center left", bbox_to_anchor=(1, .5), frameon=False, fontsize=9)
     fig.tight_layout()
@@ -71,7 +71,7 @@ def accuracy_figures(runs, out):
                     yerr=[values - by_seed.min(axis=0), by_seed.max(axis=0) - values], fmt="o", markersize=4, color=color,
                     elinewidth=1, label=model)                  # points, so the axis need not start at zero
     ax.set(xlabel="Severity", xticks=[1, 2, 3], ylabel="Mean accuracy over families (%)")
-    bx.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families], ylabel="Accuracy (%)")
+    bx.set(xticks=range(len(families)), xticklabels=[family_name(f, "\n") for f in families], ylabel="Accuracy (%)")
     handles, _ = ax.get_legend_handles_labels()
     if len(plotted) > 1:
         handles += [Line2D([], [], color="black", linestyle=GROUP_STYLE[g], label=f"{g} families") for g in GROUP_STYLE]
@@ -131,13 +131,16 @@ def diagnostic_figures(runs, root, split, model, out):
         average = np.mean(weights, axis=0)
         for i in range(3):
             ax.bar(np.arange(len(families))+.24*(i-1), average[:,i], .24, label=f"Layer {i+2}")
-        ax.set(xticks=range(len(families)), xticklabels=[f.replace("_", "\n") for f in families],
+        ax.set(xticks=range(len(families)), xticklabels=[family_name(f, "\n") for f in families],
                ylim=(0,1), ylabel="Mean gate weight", title=model)
         ax.legend()
         save(fig, out, "gates")
 
 
-def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path):
+OUTCOMES = {"recovered": "Corrected by {0}", "regressed": "Broken by {0}", "both_wrong": "Wrong in {1} and {0}"}
+
+
+def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path, shown=("haze", 2)):
     shared = common_seeds(runs, model, baseline)
     if not shared or model == baseline:
         return
@@ -183,20 +186,22 @@ def paired_errors(runs, root, split, model, baseline, out, data_root, suite_path
         suite = EvalSuite(suite_path)
         transforms = {c.key: suite.corruption(c) for c in suite.conditions(("seen","unseen"))}
         resize = ImageTransform(size=meta.get("image_size", 224))
-        selected = [next(e for e in examples if e["outcome"] == g) for g in dict.fromkeys(e["outcome"] for e in examples)]
-        fig, axes = plt.subplots(1, len(selected), figsize=(3.5*len(selected), 3.8), squeeze=False)
+        # Fixed rule: the first image ID of each outcome under the condition `shown`, or else under the first condition that has one.
+        pool = sorted(examples, key=lambda e: (e["condition"], e["level_idx"]) != tuple(shown))
+        selected = [next(e for e in pool if e["outcome"] == g) for g in OUTCOMES if any(e["outcome"] == g for e in pool)]
+        fig, axes = plt.subplots(1, len(selected), figsize=(3.5*len(selected), 4.6), squeeze=False)
         for ax, e in zip(axes[0], selected):
             with Image.open(Path(data_root) / e["image_id"]) as im:
                 rgb = resize.geometric(im.convert("RGB"))
             ax.imshow(transforms[e["condition"],e["level_idx"]](rgb, e["image_id"]))
-            ax.set_title(f"{e['outcome']} | {e['condition']} L{e['level_idx']+1}\nTrue: {e['target']}\n"
-                         f"{baseline}: {e['baseline_prediction']}\n{model}: {e['proposed_prediction']}", fontsize=9)
+            ax.set_title((f"{OUTCOMES[e['outcome']].format(model, baseline)}\n{e['condition']}, level {e['level_idx']+1}\nTrue: {e['target']}\n"
+                          f"{baseline}: {e['baseline_prediction']}\n{model}: {e['proposed_prediction']}").replace("_", " "), fontsize=12)
             ax.axis("off")
         save(fig, out, "errors")
 
 
 def generate(root, split, out, model=None, baseline="B2", data_root=None, efficiency=None,
-             suite_path=REPO / "configs/corruptions/eval_suite.yaml"):
+             suite_path=REPO / "configs/corruptions/eval_suite.yaml", shown=("haze", 2)):
     runs = read_runs(root, split)
     models = {m for m,_ in runs}
     model = model or ("P" if "P" in models else sorted(models)[0])
@@ -211,7 +216,7 @@ def generate(root, split, out, model=None, baseline="B2", data_root=None, effici
         stage.mkdir()
         accuracy_figures(runs, stage)
         diagnostic_figures(runs, root, split, model, stage)
-        paired_errors(runs, root, split, model, baseline, stage, data_root, suite_path)
+        paired_errors(runs, root, split, model, baseline, stage, data_root, suite_path, shown)
         if efficiency:
             rows = read_timing(efficiency, runs)
             fig, ax = plt.subplots(figsize=(6,4))
@@ -239,6 +244,8 @@ def main():
     p.add_argument("--model")
     p.add_argument("--baseline", default="B2")
     p.add_argument("--data-root", type=Path, help="Image directory for the illustrated error grid")
+    p.add_argument("--error-condition", default="haze", help="Condition of the illustrated errors; the first one available if absent")
+    p.add_argument("--error-level", type=int, choices=[1, 2, 3], default=3)
     p.add_argument("--efficiency", type=Path)
     p.add_argument("--suite", type=Path, default=REPO / "configs/corruptions/eval_suite.yaml")
     a = p.parse_args()
@@ -246,7 +253,8 @@ def main():
         calibration_figure(a.out or REPO / "paper/calibration.pdf")
         return
     out = a.out or REPO / "results" / f"report_{a.split}" / "paper/figures"
-    generate(a.runs_dir, a.split, out, a.model, a.baseline, a.data_root, a.efficiency, a.suite)
+    generate(a.runs_dir, a.split, out, a.model, a.baseline, a.data_root, a.efficiency, a.suite,
+             (a.error_condition, a.error_level - 1))
     print(out)
 
 

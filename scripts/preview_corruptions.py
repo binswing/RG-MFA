@@ -13,6 +13,7 @@ Outputs
 
 Owner: TV2.  Usage:
     python scripts/preview_corruptions.py --n 8 --write-fingerprint
+    python scripts/preview_corruptions.py --paper paper/corruption_examples.pdf
 """
 import argparse
 import re
@@ -26,6 +27,7 @@ from rgmfa.data.corruptions import FINGERPRINT_PROBE_SIZE, EvalSuite, Fingerprin
 from rgmfa.data.dataset import fingerprint_probe
 from rgmfa.data.splits import read_split
 from rgmfa.data.transforms import build_eval_transform
+from rgmfa.engine.reports import family_name
 
 
 def load224(root: Path, image_id: str, t) -> np.ndarray:
@@ -65,6 +67,29 @@ def grid_figure(rows: list[tuple[str, np.ndarray]], suite: EvalSuite, conds, pat
     plt.close(fig)
 
 
+def paper_figure(root: Path, suite: EvalSuite, val: list[str], t, path: Path, classes=("dense_residential", "forest")) -> None:
+    """The paper's example figure: the first val image of each class, clean and under every family at its strongest level."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    conds = [c for c in suite.conditions(("seen", "unseen")) if c.level_idx == 2]
+    ids = [next(i for i in sorted(val) if i.startswith(f"{name}/")) for name in classes]
+    fig, axes = plt.subplots(len(ids), 1 + len(conds), figsize=(4.8, 1.75), squeeze=False)
+    for r, (row, image_id) in enumerate(zip(axes, ids)):
+        img = load224(root, image_id, t)
+        panels = [("clean", img)] + [(family_name(c.family), suite.corruption(c)(img, image_id)) for c in conds]
+        for ax, (title, x) in zip(row, panels):
+            ax.imshow(x)
+            ax.set(xticks=[], yticks=[])
+            if r == 0:
+                ax.set_title(title, fontsize=7, pad=2)
+        row[0].set_ylabel(image_id.split("/")[0].replace("_", " "), fontsize=7)
+    fig.subplots_adjust(left=.035, right=.998, bottom=.005, top=.93, wspace=.04, hspace=.04)
+    fig.savefig(path, dpi=300)
+    plt.close(fig)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--suite", default="configs/corruptions/eval_suite.yaml")
@@ -77,6 +102,7 @@ def main() -> None:
     p.add_argument("--splits-dir", default="data/splits")
     p.add_argument("--tables", default="results/tables")
     p.add_argument("--figures", default="results/figures")
+    p.add_argument("--paper", type=Path, help="only draw the paper's example figure into this file")
     a = p.parse_args()
     if a.write_fingerprint and a.n_probe != FINGERPRINT_PROBE_SIZE:
         p.error(f"--write-fingerprint needs the default --n-probe {FINGERPRINT_PROBE_SIZE}: "
@@ -89,6 +115,10 @@ def main() -> None:
     conds = suite.conditions(("seen", "unseen"))
     t = build_eval_transform({})
     val = read_split(a.splits_dir, "val")
+    if a.paper:
+        paper_figure(root, suite, val, t, a.paper)
+        print(a.paper)
+        return
     Path(a.tables).mkdir(parents=True, exist_ok=True)
     Path(a.figures).mkdir(parents=True, exist_ok=True)
 

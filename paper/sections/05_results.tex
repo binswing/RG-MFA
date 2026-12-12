@@ -9,7 +9,7 @@ accuracy on the unseen families, 85.03\%. It exceeds B2 by 0.62 pp (95\% interva
 under the pre-specified rule. P loses 0.14 pp of clean accuracy against B2, and
 \textbf{H4 holds}. On the seen families P is 0.19 pp below B2, and over all 15
 corrupted conditions it is 0.14 pp ahead. Macro-F1 gives the same picture
-(Table~\ref{tab:supporting}).
+(Table~\ref{tab:supporting}): on the unseen families P reaches 84.72\% and B2 84.06\%.
 
 \input{tables/main}
 \input{tables/supporting}
@@ -44,11 +44,15 @@ P $-$ B1 & $+0.98$ & $-1.38$ & $+1.11$ & $+0.24$ & $[+0.03,+0.44]$ & $[-1.32,+1.
 \subsection{Where the Gain Comes From}
 Figures~\ref{fig:severity} and~\ref{fig:families} break the accuracy down by severity and
 family. Against B2, the gain of P is 1.23 pp on haze and 0.01 pp on motion blur. The
-robust models are almost indistinguishable in every other condition.
+robust models are almost indistinguishable in every other condition. On the unseen
+families the mean gain grows with severity, from 0.12 pp at the first level to 0.64 and
+1.11 pp at the next two, and so does the loss at seed 123. On the seen families P is
+0.03 pp behind at the strongest level. H2 therefore holds only for the unseen families.
 
-Haze also shows a cost of robust training. \emph{B0, trained on clean images only, is the
-most accurate model under haze}: 83.92\%, against 82.13\% for B1, 80.82\% for B2 and
-82.06\% for P. Noise, blur and JPEG degrade local structure, while a uniform veil mainly
+Haze also shows a cost of robust training. \emph{B0, trained on clean images only, has the
+highest mean accuracy under haze}: 83.92\%, against 82.13\% for B1, 80.82\% for B2 and
+82.06\% for P. It beats B1, B2, A0, A1 and A2 at every seed. It beats P only at seed 123, by
+6.19 pp; at seeds 42 and 2026, P is ahead by 0.01 and 0.59 pp. Noise, blur and JPEG degrade local structure, while a uniform veil mainly
 lowers contrast. Training on the first group does not prepare a network for the second,
 and the consistency term increases the loss. P recovers what B2 loses against B1, but it
 does not make the model robust to haze.
@@ -70,7 +74,7 @@ the training seeds. Vertical lines: range over the seeds.}
 \end{figure}
 
 \subsection{Ablation}
-Table~\ref{tab:ablation} changes one component at a time. Corruption augmentation
+Table~\ref{tab:ablation} links each comparison after the first to the question it answers. Corruption augmentation
 (B0 to B1) adds 19.13 pp on the seen and 5.90 pp on the unseen families, far more than
 any other step. The consistency term adds 0.16 pp on the seen families and costs 0.38 pp
 on the unseen ones. The projection head (A0) and uniform fusion of three scales (A1)
@@ -114,23 +118,27 @@ haze the most frequent errors are the same for B2 and P: \emph{forest} is read a
 \begin{figure}[tb]
 \centering
 \includegraphics[width=.95\linewidth]{figures/errors.pdf}
-\caption{Corrected, broken and shared errors of P against B2 at seed 42. For each
-outcome the first condition and image in a fixed order are shown; they were not selected
-by hand.}
+\caption{Corrected, broken and shared errors of P against B2 under haze at the strongest
+level, seed 42. For each outcome the first image in alphabetical order is shown; the
+images were not selected by hand.}
 \label{fig:errors}
 \end{figure}
 
 \subsection{Cost}
 P has 1.33\% more parameters than B2. On one laptop GPU a forward pass takes 0.6\% longer
 at batch size 64 and 5 to 7\% longer at batch size 1, with the same peak memory
-(Table~\ref{tab:efficiency}). Both effects are small next to the cost of two-view
-training, which every model from B1 on shares.
+(Table~\ref{tab:efficiency}). We consider this acceptable (H5): both effects are small next
+to the cost of two-view training, which every model from B1 on shares.
+Each time is the median of 21 repeats of 50 forward passes, after 50 warm-up passes, on
+$224\times224$ inputs. The models take turns within every repeat, so a change in the speed of
+the GPU affects all of them.
 
 \input{tables/efficiency}
 
 \subsection{Answers to the Research Questions}
 \textbf{RQ1:} without robust training, accuracy falls from 95.33\% on clean images to
-between 54.82\% and 72.75\% at the strongest level of each family.
+between 54.82\% (JPEG) and 72.75\% (haze) at the strongest level of each family, and
+Macro-F1 from 95.34\% to between 52.51\% and 72.21\%.
 \textbf{RQ2:} with the projection head controlled, multi-scale fusion alone gives no
 measurable gain.
 \textbf{RQ3:} a learned gate does not improve on uniform fusion; adding agreement improves

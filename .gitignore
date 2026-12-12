@@ -7,6 +7,8 @@ data/raw/
 *.npy
 # runs/<run_id>/ keeps small config/log/metrics files; weights and big prediction dumps stay local
 runs/**/*.npz
+# the 21 test prediction files (13 MB) are in git, so the paper's tables can be rebuilt without the weights
+!runs/*/predictions_test.npz
 runs/**/tb/
 phase2_cpu_runs/
 # downloaded molab notebooks (scripts/molab/README.md)
@@ -43,3 +45,5 @@ CLAUDE.md
 results/report_*/
 # PDFs of cited papers for reading; copyrighted, never commit
 /ref/
+# models downloaded from DL-261/rgmfa-runs (README, Trained models)
+/hf_runs/
