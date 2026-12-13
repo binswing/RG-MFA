@@ -147,7 +147,7 @@ Weights and validation predictions are too large for git. They are in the Huggin
 | Folder | Content |
 | --- | --- |
 | `molab/<run>/` | Every run of the paper, with `best.pt`: the 21 tested models and the λ runs |
-| `B0_seed42/`, `B1_seed42/`, `B2_seed42/`, `P_seed42/` at the top level | Earlier laptop pilots (`runs/*_laptop_seed42`), **not** the models of the paper |
+| `B0_seed42/`, `B1_seed42/`, `B2_seed42/`, `P_seed42/` at the top level | Earlier laptop pilots, **not** the models of the paper |
 
 To check a model on the validation split (clean images and the nine seen conditions), with the dataset in place:
 
@@ -208,6 +208,8 @@ of outputs per run and split. Figures and tables go to `results/report_val/`.
 Name run directories `<Model>_seed<N>`. Variants such as the λ grid are
 `<Model>_<variant>_seed<N>` (e.g. `B2_lam12_seed42`), and the report lists them
 separately (see the [experiment plan](docs/experiment_plan.md)).
+The laptop pilots, the three-epoch gate pilots (`*_pilot3ep*`) and the phase-2 example in `results/phase2_b0_v1/`,
+which older notes in `docs/` mention, were removed from the repository on 2026-12-13; commit `e94f8c3` still has them.
 
 `python scripts/plots.py --run runs/B0_seed42 --out <new folder>` renders one run's saved report (confusion and
 severity figures, CSV tables) for inspection. The paper's tables and figures come only from `aggregate_results.py` and
